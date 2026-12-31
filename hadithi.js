@@ -23,8 +23,12 @@
       .catch(function (e) { delete cache[u]; throw e; });
     return cache[u];
   }
-  var META = null;
-  function meta() { if (!META) META = getJSON('catalog.json'); return META; }
+  var META = null, METAP = null;
+  function meta() {
+    if (META) return Promise.resolve(META);
+    if (!METAP) METAP = getJSON('catalog.json').then(function (d) { META = d; return d; });
+    return METAP;
+  }
   var CH = 1500, CHUNKS = {}, BOOKS = {};
   function bookMeta(slug) { return (META.books || []).filter(function (b) { return b.slug === slug; })[0]; }
   function chunk(slug, k) {
