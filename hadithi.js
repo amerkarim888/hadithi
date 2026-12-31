@@ -23,17 +23,18 @@
       .catch(function (e) { delete cache[u]; throw e; });
     return cache[u];
   }
+  var DV = '9';
   var META = null, METAP = null;
   function meta() {
     if (META) return Promise.resolve(META);
-    if (!METAP) METAP = getJSON('catalog.json').then(function (d) { META = d; return d; });
+    if (!METAP) METAP = getJSON('catalog.json?v=' + DV).then(function (d) { META = d; return d; });
     return METAP;
   }
   var CH = 1500, CHUNKS = {}, BOOKS = {};
   function bookMeta(slug) { return (META.books || []).filter(function (b) { return b.slug === slug; })[0]; }
   function chunk(slug, k) {
     var key = slug + ':' + k;
-    if (!CHUNKS[key]) CHUNKS[key] = getJSON(slug + '-' + (k + 1) + '.json');
+    if (!CHUNKS[key]) CHUNKS[key] = getJSON(slug + '-' + (k + 1) + '.json?v=' + DV);
     return CHUNKS[key];
   }
   function chunkOf(i) { return Math.floor(i / CH); }
@@ -151,7 +152,7 @@
     var keys = Object.keys(need);
     if (!keys.length) return Promise.resolve(NUM);
     return Promise.all(keys.map(function (k) {
-      return getJSON('narr-num-' + k + '.json').then(function (d) {
+      return getJSON('narr-num-' + k + '.json?v=' + DV).then(function (d) {
         NUMSH[k] = d;
         for (var n in d) NUM[n] = d[n];
       });
@@ -444,7 +445,7 @@
     IXLOAD = meta().then(function (m) {
       var done = 0;
       return Promise.all(m.books.map(function (b) {
-        return getJSON(b.slug + '-ix.json').then(function (d) {
+        return getJSON(b.slug + '-ix.json?v=' + DV).then(function (d) {
           done++; if (onp) onp(done, m.books.length);
           return { slug: b.slug, title: b.title, n: d.n, c: d.c, s: d.s };
         });
@@ -488,7 +489,7 @@
   async function narrators(q) {
     loading();
     var list;
-    try { list = NARR || (NARR = await getJSON('narr-list.json')); } catch (e) { return fail(e.message); }
+    try { list = NARR || (NARR = await getJSON('narr-list.json?v=' + DV)); } catch (e) { return fail(e.message); }
     var q0 = q ? decodeURIComponent(q) : '';
     mount('<div class="eyebrow">الرواة</div><h1>الرواة في الأسانيد</h1>' +
       '<p class="lead">' + toAr(list.length) + ' راويًا ظهروا في أسانيد الكتب، ولكل راوٍ رقم في السجل. كل اسم هنا مأخوذ من نص السند، وله صفحة تجمع من روى عنهم ومن روى عنه.</p>' +
@@ -510,7 +511,7 @@
   var REFS = {};
   async function narrRefs(num) {
     var k = Math.floor((num - 1) / 200) + 1;
-    var d = REFS[k] || (REFS[k] = await getJSON('narr-refs-' + k + '.json'));
+    var d = REFS[k] || (REFS[k] = await getJSON('narr-refs-' + k + '.json?v=' + DV));
     var p = d.num.indexOf(num);
     return p < 0 ? [] : d.refs[p];
   }
@@ -561,7 +562,7 @@
     if (!num) return fail('الراوي غير موجود');
     var k = Math.floor((num - 1) / 200) + 1;
     var d;
-    try { d = REFS[k] || (REFS[k] = await getJSON('narr-refs-' + k + '.json')); } catch (e) { return fail('تعذّر تحميل السجل'); }
+    try { d = REFS[k] || (REFS[k] = await getJSON('narr-refs-' + k + '.json?v=' + DV)); } catch (e) { return fail('تعذّر تحميل السجل'); }
     var p = d.num.indexOf(num);
     if (p < 0) return fail('الراوي غير موجود');
     var row = d.rows[p];
@@ -613,7 +614,7 @@
     IXLOAD = meta().then(function (m) {
       var done = 0;
       return Promise.all(m.books.map(function (b) {
-        return getJSON(b.slug + '-ix.json').then(function (d) {
+        return getJSON(b.slug + '-ix.json?v=' + DV).then(function (d) {
           done++; if (onp) onp(done, m.books.length);
           return { slug: b.slug, title: b.title, n: d.n, c: d.c, s: d.s };
         });
