@@ -2,7 +2,9 @@
 import json, re, os, sys
 
 SRC = '/tmp'
-CORPUS = 'https://raw.githubusercontent.com/AhmedBaset/hadith-json/main/db/by_book/the_9_books/'
+CORPUS_SLUGS = {'bukhari', 'muslim', 'abudawud', 'tirmidhi', 'nasai', 'ibnmajah', 'malik', 'darimi', 'ahmed'}
+CORPUS = {k: 'https://raw.githubusercontent.com/AhmedBaset/hadith-json/main/db/by_book/the_9_books/' + k + '.json' for k in CORPUS_SLUGS}
+FA_ONLY = {'nawawi': 'nawawi'}
 BOOKS = [
     ('bukhari',  'صحيح البخاري', 'الإمام محمد بن إسماعيل البخاري'),
     ('muslim',   'صحيح مسلم', 'الإمام مسلم بن الحجاج النيسابوري'),
@@ -10,6 +12,9 @@ BOOKS = [
     ('tirmidhi', 'جامع الترمذي', 'الإمام أبو عيسى الترمذي'),
     ('nasai',    'سنن النسائي', 'الإمام أحمد بن شعيب النسائي'),
     ('ibnmajah', 'سنن ابن ماجه', 'الإمام محمد بن يزيد ابن ماجه'),
+    ('malik',    'موطأ مالك', 'الإمام مالك بن أنس'),
+    ('darimi',   'سنن الدارمي', 'الإمام عبد الله بن عبد الرحمن الدارمي'),
+    ('nawawi',   'الأربعون النووية', 'الإمام يحيى بن شرف النووي'),
 ]
 DIAC = set(range(0x064B, 0x0660)) | {0x0670, 0x0653, 0x0654, 0x0655, 0x0640}
 for r in [(0x06D6, 0x06ED), (0x08D3, 0x08FF)]:
@@ -169,10 +174,19 @@ def load_grades(slugs):
     out = {}
     for slug in slugs:
         fa_p = f'{SRC}/fa_{slug}.json'; en_p = f'{SRC}/faeng_{slug}.json'
+        ok = True
         for url, p in ((FA + 'ara-' + slug + '.json', fa_p), (FA + 'eng-' + slug + '.json', en_p)):
             if not (os.path.exists(p) and os.path.getsize(p) > 100000):
                 print('download grades', os.path.basename(p), flush=True)
-                urllib.request.urlretrieve(url, p)
+                try:
+                    urllib.request.urlretrieve(url, p)
+                except Exception:
+                    ok = False
+                    break
+        if not ok:
+            out[slug] = {}; out['_pre_' + slug] = {}; out['_gn_' + slug] = {}
+            print(f'{slug}: no grading set in source', flush=True)
+            continue
         fa = json.load(open(fa_p, encoding='utf-8'))['hadiths']
         en = json.load(open(en_p, encoding='utf-8'))['hadiths']
         gnum = {}
@@ -204,7 +218,17 @@ def fetch():
         if os.path.exists(p) and os.path.getsize(p) > 100000:
             continue
         print('download', slug, flush=True)
-        urllib.request.urlretrieve(CORPUS + slug + '.json', p)
+        if slug in CORPUS:
+            urllib.request.urlretrieve(CORPUS[slug], p)
+        else:
+            # FA edition -> same shape (used for books the other corpus lacks)
+            fa = FA + 'ara-' + FA_ONLY[slug] + '.json'
+            raw = json.loads(urllib.request.urlopen(fa).read().decode('utf-8'))
+            hs = [{'id': h['hadithnumber'], 'idInBook': h['hadithnumber'], 'chapterId': 1,
+                   'arabic': h.get('text', '')} for h in raw['hadiths']]
+            hs = [h for h in hs if h['arabic'].strip()]
+            json.dump({'chapters': [{'id': 1, 'arabic': 'الأربعون النووية'}], 'hadiths': hs},
+                      open(p, 'w', encoding='utf-8'), ensure_ascii=False)
 
 
 def main(outdir):

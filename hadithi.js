@@ -56,8 +56,9 @@
       .replace(/[\u061F\u060C\u061B:؛.,،\-–—()\[\]{}"«»\u201c\u201d]/g, ' ')
       .replace(/\s+/g, ' ').trim();
   }
-  function prefixOf(slug) { return slug.slice(0, 2); }
-  function slugFromId(id) { var p = id.slice(0, 2); var m = { bu: 'bukhari', mu: 'muslim', ab: 'abudawud', ti: 'tirmidhi', na: 'nasai', ib: 'ibnmajah' }; return m[p] || ''; }
+  var PRE = { bukhari: 'bu', muslim: 'mu', abudawud: 'ab', tirmidhi: 'ti', nasai: 'na', ibnmajah: 'ib', malik: 'ma', darimi: 'da', nawawi: 'nw' };
+  function prefixOf(slug) { return PRE[slug] || slug.slice(0, 2); }
+  function slugFromId(id) { var p = id.slice(0, 2); for (var k in PRE) if (PRE[k] === p) return k; return ''; }
   function idOf(slug, n) { return prefixOf(slug) + n; }
 
   /* ---- isnad parsing (same rules as the build script) ---- */
@@ -188,9 +189,9 @@
         '<div>' +
           '<div class="eyebrow">منصة عامر كريم · AMER</div>' +
           '<h1>من النبي <span class="saw">\uFDFA</span> <span class="accent">إلى كتابك</span></h1>' +
-          '<p class="lead">كل حديث في الكتب الستة بين يديك: اقرأ نصّه كاملًا، وشاهد رواته واحدًا واحدًا، وتحقّق من حديث سمعته.</p>' +
+          '<p class="lead">كل حديث في الكتب بين يديك: اقرأ نصّه كاملًا، وشاهد رواته واحدًا واحدًا، وتحقّق من حديث سمعته.</p>' +
           '<div class="hero-actions">' +
-            '<a class="btn primary" href="#books">ابدأ من الكتب الستة</a>' +
+            '<a class="btn primary" href="#books">ابدأ من الكتب</a>' +
             '<a class="btn ghost" href="#check">تحقّق من حديث</a>' +
             '<a class="btn ghost" href="#hadith/' + hid + '">حديث السند الكامل</a>' +
           '</div>' +
@@ -213,8 +214,8 @@
       '<section class="sect">' +
         '<div class="sect-head"><div><div class="eyebrow">أبواب المنصة</div><h2>أربعة أبواب تقودك إلى الحديث</h2></div></div>' +
         '<div class="grid g4">' +
-          card('#books', 'books', 'الكتب الستة', 'النصوص كاملة بالتشكيل، والأبواب، وسند كل حديث راويًا راويًا.') +
-          card('#check', 'check', 'تحقّق من حديث', 'الصق نصًّا سمعته، وانظر هل ورد في الكتب الستة وفي أيّها.') +
+          card('#books', 'books', 'الكتب', 'النصوص كاملة بالتشكيل، والأبواب، وسند كل حديث راويًا راويًا.') +
+          card('#check', 'check', 'تحقّق من حديث', 'الصق نصًّا سمعته، وانظر هل ورد في الكتب وفي أيّها.') +
           card('#narrators', 'narr', 'الرواة', 'من روى عن من: شبكة الرواة كما تظهر في أسانيد الكتب.') +
           card('#learn', 'learn', 'تعلّم', 'وِرد يومي، ومصطلحات الحديث، واختبر نفسك.') +
         '</div>' +
@@ -276,10 +277,10 @@
         '<div class="meta"><span><b>' + toAr(b.total) + '</b> حديثًا كاملًا</span><span><b>' + toAr(b.chapters.length) + '</b> بابًا</span></div>' +
         '</a>';
     }).join('');
-    mount('<div class="eyebrow">الأحاديث</div><h1>الكتب الستة</h1>' +
+    mount('<div class="eyebrow">الأحاديث</div><h1>الكتب</h1>' +
       '<p class="lead">النصوص كاملة بالتشكيل، والأبواب، وسند كل حديث. اختر كتابًا لتبدأ القراءة.</p>' +
       '<div class="grid g3" style="margin-top:26px">' + cards + '</div>' +
-      '<div class="note" style="margin-top:34px">مجموع ما في المنصة ' + toAr(m.totalHadith) + ' حديثًا: كل حديث في الكتب الستة كما في نسخها المرقمنة، مرقّمًا بأرقامه في كتابه.</div>');
+      '<div class="note" style="margin-top:34px">مجموع ما في المنصة ' + toAr(m.totalHadith) + ' حديثًا: كل حديث في الكتب كما في نسخها المرقمنة، مرقّمًا بأرقامه في كتابه.</div>');
   }
 
   var PAGE = 30;
@@ -319,7 +320,7 @@
         return '<a href="#book/' + slug + '/' + c.id + '" class="' + (cur === c.id ? 'on' : '') + '">' + esc(c.name) + ' <span>' + toAr(c.n) + '</span></a>';
       }).join('');
 
-    mount('<div class="hd-head"><div class="hd-ref"><a href="#books" style="color:var(--pearl3)">الكتب الستة</a><span>/</span><span>' + esc(b.title) + '</span></div>' +
+    mount('<div class="hd-head"><div class="hd-ref"><a href="#books" style="color:var(--pearl3)">الكتب</a><span>/</span><span>' + esc(b.title) + '</span></div>' +
       '<h1>' + esc(b.title) + '</h1><p class="lead" style="margin-top:8px">' + esc(b.author) + ' — ' + toAr(b.total) + ' حديثًا كاملًا' +
         (b.graded ? '، منها ' + toAr(b.graded) + ' بحكم مذكور في المصدر.' : '. لا يحمل مصدر هذا الكتاب حكمًا على أحاديثه.') + '</p>' +
         (b.stats ? '<p class="muted" style="font-size:13.5px;margin-top:8px">صحيح ' + toAr(b.stats.sahih) + ' · حسن ' + toAr(b.stats.hasan) +
@@ -389,7 +390,7 @@
     var saved = BM.has(id);
 
     mount('<div class="hd-head">' +
-        '<div class="hd-ref"><a href="#books" style="color:var(--pearl3)">الكتب الستة</a><span>/</span>' +
+        '<div class="hd-ref"><a href="#books" style="color:var(--pearl3)">الكتب</a><span>/</span>' +
         '<a href="#book/' + slug + '" style="color:var(--pearl3)">' + esc(b.title) + '</a><span>/</span><span>حديث ' + toAr(n) + '</span></div>' +
         '<h1 style="font-size:clamp(26px,3.2vw,38px)">' + esc(c ? c.name : 'باب') + '</h1>' +
         '<div class="hd-ref" style="margin-top:12px"><span class="tag bu">' + esc(b.title) + '</span><span class="tag">رقم ' + toAr(n) + '</span>' +
@@ -425,7 +426,7 @@
   async function check(q) {
     var q0 = q ? decodeURIComponent(q) : '';
     mount('<div class="eyebrow">الأحاديث</div><h1>تحقّق من حديث</h1>' +
-      '<p class="lead">الصق نصًّا سمعته أو قرأته، ونبحث عنه في ' + 'الكتب الستة' + ' بالمختارات المرقمنة. النتيجة تعني: وُجد نصٌّ مطابق أو قريب، أو لم يُوجد.</p>' +
+      '<p class="lead">الصق نصًّا سمعته أو قرأته، ونبحث عنه في ' + 'الكتب' + ' بالمختارات المرقمنة. النتيجة تعني: وُجد نصٌّ مطابق أو قريب، أو لم يُوجد.</p>' +
       '<div class="toolbar"><div class="field"><span class="muted">' + ico('check') + '</span><textarea id="q" rows="3" placeholder="مثال: إنما الأعمال بالنيات">' + esc(q0) + '</textarea></div></div>' +
       '<div class="actions" style="margin-top:0"><button class="btn primary" id="go">ابحث في الكتب</button><button class="btn ghost" id="clr">مسح</button></div>' +
       '<div id="res" style="margin-top:26px"></div>');
@@ -455,7 +456,7 @@
     var res = document.getElementById('res');
     var nq = norm(text);
     if (nq.length < 4) { res.innerHTML = '<div class="note">اكتب أربع كلمات أو أكثر لنبحث بجدوى.</div>'; return; }
-    res.innerHTML = '<div class="empty"><b>نبحث…</b><span class="muted">نحمّل فهرس الكتب الستة أول مرة فقط</span></div>';
+    res.innerHTML = '<div class="empty"><b>نبحث…</b><span class="muted">نحمّل فهرس الكتب أول مرة فقط</span></div>';
     var books;
     try {
       books = await loadIx(function (d, t) { var el = document.getElementById('res'); if (el) el.innerHTML = '<div class="empty"><b>نبحث…</b><span class="muted">' + toAr(d) + ' من ' + toAr(t) + ' كتب</span></div>'; });
@@ -473,7 +474,7 @@
     hits.sort(function (a, b) { return b.sc - a.sc || a.s.length - b.s.length; });
     var top = hits.slice(0, 30);
     if (!top.length) {
-      res.innerHTML = '<div class="empty"><b>لم نجد هذا النص في الكتب الستة</b><span class="muted">جرّب كلمات أقل أو صياغة أقرب. وعدم الوجود هنا لا يعني الحكم على الحديث.</span></div>';
+      res.innerHTML = '<div class="empty"><b>لم نجد هذا النص في الكتب</b><span class="muted">جرّب كلمات أقل أو صياغة أقرب. وعدم الوجود هنا لا يعني الحكم على الحديث.</span></div>';
       return;
     }
     res.innerHTML = '<div class="hd-ref" style="margin-bottom:14px"><span class="tag em">' + toAr(hits.length) + ' نتيجة</span><span>الأقرب أولًا</span></div>' +
@@ -490,7 +491,7 @@
     try { list = NARR || (NARR = await getJSON('narr-list.json')); } catch (e) { return fail(e.message); }
     var q0 = q ? decodeURIComponent(q) : '';
     mount('<div class="eyebrow">الرواة</div><h1>الرواة في الأسانيد</h1>' +
-      '<p class="lead">' + toAr(list.length) + ' راويًا ظهروا في أسانيد الكتب الستة، ولكل راوٍ رقم في السجل. كل اسم هنا مأخوذ من نص السند، وله صفحة تجمع من روى عنهم ومن روى عنه.</p>' +
+      '<p class="lead">' + toAr(list.length) + ' راويًا ظهروا في أسانيد الكتب، ولكل راوٍ رقم في السجل. كل اسم هنا مأخوذ من نص السند، وله صفحة تجمع من روى عنهم ومن روى عنه.</p>' +
       '<div class="toolbar"><div class="field"><span class="muted">' + ico('check') + '</span><input id="nq" placeholder="ابحث باسم الراوي" value="' + esc(q0) + '"></div></div>' +
       '<div id="nres"></div>');
     var input = document.getElementById('nq');
@@ -580,10 +581,10 @@
         '<div class="card"><div class="k">يروي عنهم</div><h3 style="font-size:17px;margin:6px 0 12px">من فوقه في السند</h3>' + rel(n.up || []) + '</div>' +
         '<div class="card"><div class="k">يروي عنه</div><h3 style="font-size:17px;margin:6px 0 12px">من تحته في السند</h3>' + rel(n.down || []) + '</div>' +
       '</div>' +
-      '<section class="sect"><div class="eyebrow">أحاديثه</div><h2 style="font-size:24px;margin:6px 0 14px">كل حديث رواه في الكتب الستة</h2>' +
+      '<section class="sect"><div class="eyebrow">أحاديثه</div><h2 style="font-size:24px;margin:6px 0 14px">كل حديث رواه في الكتب</h2>' +
         '<div id="nlist"><div class="empty"><b>نحمّل أحاديثه…</b><span class="muted">من فهرس الرواة</span></div></div></section>' +
       '<div class="actions" style="margin-top:22px"><a class="btn ghost sm" href="#check/' + encodeURIComponent(n.name) + '">ابحث باسمه في نصوص الأحاديث</a><a class="btn ghost sm" href="#narrators">كل الرواة</a></div>' +
-      '<div class="note" style="margin-top:22px">هذه الصفحة مبنية على مواضع الاسم في الأسانيد داخل الكتب الستة، لا على ترجمة كاملة للراوي؛ فالأسماء قد تتشابه، والحكم على الراوي له كتبه.</div>');
+      '<div class="note" style="margin-top:22px">هذه الصفحة مبنية على مواضع الاسم في الأسانيد داخل الكتب، لا على ترجمة كاملة للراوي؛ فالأسماء قد تتشابه، والحكم على الراوي له كتبه.</div>');
     fillNarrator(n);
   }
   function copy(text, msg) {
@@ -594,7 +595,7 @@
   async function check(q) {
     var q0 = q ? decodeURIComponent(q) : '';
     mount('<div class="eyebrow">الأحاديث</div><h1>تحقّق من حديث</h1>' +
-      '<p class="lead">الصق نصًّا سمعته أو قرأته، ونبحث عنه في ' + 'الكتب الستة' + ' بالمختارات المرقمنة. النتيجة تعني: وُجد نصٌّ مطابق أو قريب، أو لم يُوجد.</p>' +
+      '<p class="lead">الصق نصًّا سمعته أو قرأته، ونبحث عنه في ' + 'الكتب' + ' بالمختارات المرقمنة. النتيجة تعني: وُجد نصٌّ مطابق أو قريب، أو لم يُوجد.</p>' +
       '<div class="toolbar"><div class="field"><span class="muted">' + ico('check') + '</span><textarea id="q" rows="3" placeholder="مثال: إنما الأعمال بالنيات">' + esc(q0) + '</textarea></div></div>' +
       '<div class="actions" style="margin-top:0"><button class="btn primary" id="go">ابحث في الكتب</button><button class="btn ghost" id="clr">مسح</button></div>' +
       '<div id="res" style="margin-top:26px"></div>');
@@ -624,7 +625,7 @@
     var res = document.getElementById('res');
     var nq = norm(text);
     if (nq.length < 4) { res.innerHTML = '<div class="note">اكتب أربع كلمات أو أكثر لنبحث بجدوى.</div>'; return; }
-    res.innerHTML = '<div class="empty"><b>نبحث…</b><span class="muted">نحمّل فهرس الكتب الستة أول مرة فقط</span></div>';
+    res.innerHTML = '<div class="empty"><b>نبحث…</b><span class="muted">نحمّل فهرس الكتب أول مرة فقط</span></div>';
     var books;
     try {
       books = await loadIx(function (d, t) { var el = document.getElementById('res'); if (el) el.innerHTML = '<div class="empty"><b>نبحث…</b><span class="muted">' + toAr(d) + ' من ' + toAr(t) + ' كتب</span></div>'; });
@@ -642,7 +643,7 @@
     hits.sort(function (a, b) { return b.sc - a.sc || a.s.length - b.s.length; });
     var top = hits.slice(0, 30);
     if (!top.length) {
-      res.innerHTML = '<div class="empty"><b>لم نجد هذا النص في الكتب الستة</b><span class="muted">جرّب كلمات أقل أو صياغة أقرب. وعدم الوجود هنا لا يعني الحكم على الحديث.</span></div>';
+      res.innerHTML = '<div class="empty"><b>لم نجد هذا النص في الكتب</b><span class="muted">جرّب كلمات أقل أو صياغة أقرب. وعدم الوجود هنا لا يعني الحكم على الحديث.</span></div>';
       return;
     }
     res.innerHTML = '<div class="hd-ref" style="margin-bottom:14px"><span class="tag em">' + toAr(hits.length) + ' نتيجة</span><span>الأقرب أولًا</span></div>' +
@@ -673,7 +674,7 @@
       '<div class="grid g3" style="margin-top:30px">' +
         '<a class="card" href="#quiz"><div class="card-ico">' + ico('spark') + '</div><h3>اختبر نفسك</h3><p>من أي كتاب هذا الحديث؟</p></a>' +
         '<a class="card" href="#learn"><div class="card-ico">' + ico('terms') + '</div><h3>مصطلحات الحديث</h3><p>السند والمتن والصحيح والحسن… بلغة سهلة.</p></a>' +
-        '<a class="card" href="#check"><div class="card-ico">' + ico('check') + '</div><h3>تحقّق من حديث</h3><p>سمعت نصًّا؟ ابحث عنه في الكتب الستة.</p></a>' +
+        '<a class="card" href="#check"><div class="card-ico">' + ico('check') + '</div><h3>تحقّق من حديث</h3><p>سمعت نصًّا؟ ابحث عنه في الكتب.</p></a>' +
       '</div>');
     draw(w[dayIndex(w.length)]);
   }
@@ -743,7 +744,7 @@
       '<div class="grid g3" style="margin-top:26px">' +
         '<a class="card" href="#wird"><div class="card-ico">' + ico('moon') + '</div><h3>وِردي</h3><p>حديث واحد كل يوم، على قدر وقتك.</p></a>' +
         '<a class="card" href="#quiz"><div class="card-ico">' + ico('spark') + '</div><h3>اختبر نفسك</h3><p>أسئلة مولّدة من نصوص الأحاديث وأسانيدها.</p></a>' +
-        '<a class="card" href="#check"><div class="card-ico">' + ico('check') + '</div><h3>تحقّق من حديث</h3><p>هل هذا النص في الكتب الستة؟</p></a>' +
+        '<a class="card" href="#check"><div class="card-ico">' + ico('check') + '</div><h3>تحقّق من حديث</h3><p>هل هذا النص في الكتب؟</p></a>' +
       '</div>' +
       '<section class="sect"><div class="sect-head"><div><div class="eyebrow">مصطلحات الحديث</div><h2>' + toAr(TERMS.length) + ' مصطلحًا بشرح قصير</h2></div></div>' +
       '<div class="grid g2">' + TERMS.map(function (t) {
@@ -759,7 +760,7 @@
     var m;
     try { m = await meta(); } catch (e) { return fail(e.message); }
     mount('<div class="eyebrow">عن المنصة</div><h1>حَديثي</h1>' +
-      '<p class="lead">منصة شخصية لقراءة حديث النبي ﷺ من الكتب الستة، ومشاهدة سنده راويًا راويًا، والتحقّق من نصّ حديث.</p>' +
+      '<p class="lead">منصة شخصية لقراءة حديث النبي ﷺ من الكتب، ومشاهدة سنده راويًا راويًا، والتحقّق من نصّ حديث.</p>' +
       '<div class="about-hero card" style="margin-top:26px;padding:26px">' +
         '<img class="about-photo" src="amer.jpg" alt="عامر كريم" width="180" height="180">' +
         '<div><div class="eyebrow">صاحب المنصة</div><h2 style="margin:8px 0 4px">عامر كريم أحمد</h2>' +
@@ -779,7 +780,7 @@
       '</div></section>' +
       '<section class="sect"><div class="sect-head"><div><div class="eyebrow">كيف بُني</div><h2 style="font-size:26px">عمل يدوي وبيانات مفتوحة</h2></div></div>' +
       '<div class="grid g2">' +
-        '<div class="card"><h3 style="font-size:18px">البيانات</h3><p>نصوص الكتب الستة وأبوابها من نسخ مرقمنة متاحة للعامة، ثم اخترنا ' + toAr(m.totalHadith) + ' حديثًا موزّعة على الأبواب، واستخرجنا السند من نص كل حديث آليًا.</p></div>' +
+        '<div class="card"><h3 style="font-size:18px">البيانات</h3><p>نصوص الكتب وأبوابها من نسخ مرقمنة متاحة للعامة، ثم اخترنا ' + toAr(m.totalHadith) + ' حديثًا موزّعة على الأبواب، واستخرجنا السند من نص كل حديث آليًا.</p></div>' +
         '<div class="card"><h3 style="font-size:18px">الواجهة</h3><p>صفحات ثابتة سريعة، بلا حساب ولا تتبّع، تعمل على الهاتف. الهوية البصرية: عقيق داكن، وعنّابي، ولؤلؤي، وزمرّدي.</p></div>' +
       '</div></section>');
   }
