@@ -11,6 +11,7 @@ CORPUS.update({k: BASE + 'other_books/' + v + '.json' for k, v in {
 CORPUS.update({k: BASE + 'forties/' + v + '.json' for k, v in {
     'nawawi': 'nawawi40', 'qudsi': 'qudsi40'}.items()})
 FA_ONLY = {}
+HDITH = {}   # slug -> hdith.com book id (whole book fetched from their public API)
 BOOKS = [
     ('bukhari',  'صحيح البخاري', 'الإمام محمد بن إسماعيل البخاري'),
     ('muslim',   'صحيح مسلم', 'الإمام مسلم بن الحجاج النيسابوري'),
@@ -27,7 +28,11 @@ BOOKS = [
     ('shamail',  'الشمائل المحمدية', 'الإمام أبو عيسى الترمذي'),
     ('mishkat',  'مشكاة المصابيح', 'الإمام محمد بن عبد الله الخطيب التبريزي'),
     ('qudsi',    'الأربعون القدسية', 'أحاديث قدسية مجموعة'),
+    ('ahmad',    'مسند أحمد', 'الإمام أحمد بن حنبل'),
+    ('hibban',   'صحيح ابن حبان', 'الإمام ابن حبان البستي'),
+    ('mustadrak','المستدرك على الصحيحين', 'الإمام الحاكم النيسابوري'),
 ]
+HDITH = {'ahmad': 8, 'hibban': 10, 'mustadrak': 24}
 DIAC = set(range(0x064B, 0x0660)) | {0x0670, 0x0653, 0x0654, 0x0655, 0x0640}
 for r in [(0x06D6, 0x06ED), (0x08D3, 0x08FF)]:
     DIAC |= set(range(r[0], r[1] + 1))
@@ -230,7 +235,10 @@ def fetch():
         if os.path.exists(p) and os.path.getsize(p) > 100000:
             continue
         print('download', slug, flush=True)
-        if slug in CORPUS:
+        if slug in HDITH:
+            import hdith_fetch
+            json.dump(hdith_fetch.fetch_book(HDITH[slug], slug), open(p, 'w', encoding='utf-8'), ensure_ascii=False)
+        elif slug in CORPUS:
             urllib.request.urlretrieve(CORPUS[slug], p)
         else:
             # FA edition -> same shape (used for books the other corpus lacks)
