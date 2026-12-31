@@ -1,0 +1,203 @@
+# -*- coding: utf-8 -*-
+import json, re, os, sys
+
+SRC = '/tmp'
+CORPUS = 'https://raw.githubusercontent.com/AhmedBaset/hadith-json/main/db/by_book/the_9_books/'
+BOOKS = [
+    ('bukhari',  'صحيح البخاري', 'الإمام محمد بن إسماعيل البخاري'),
+    ('muslim',   'صحيح مسلم', 'الإمام مسلم بن الحجاج النيسابوري'),
+    ('abudawud', 'سنن أبي داود', 'الإمام أبو داود السجستاني'),
+    ('tirmidhi', 'جامع الترمذي', 'الإمام أبو عيسى الترمذي'),
+    ('nasai',    'سنن النسائي', 'الإمام أحمد بن شعيب النسائي'),
+    ('ibnmajah', 'سنن ابن ماجه', 'الإمام محمد بن يزيد ابن ماجه'),
+]
+DIAC = set(range(0x064B, 0x0660)) | {0x0670, 0x0653, 0x0654, 0x0655, 0x0640}
+for r in [(0x06D6, 0x06ED), (0x08D3, 0x08FF)]:
+    DIAC |= set(range(r[0], r[1] + 1))
+NORM = {'أ': 'ا', 'إ': 'ا', 'آ': 'ا', 'ٱ': 'ا', 'ى': 'ي', 'ة': 'ه', 'ؤ': 'و', 'ئ': 'ي'}
+
+def strip_map(s):
+    out = []; idx = []
+    for i, ch in enumerate(s):
+        if ord(ch) in DIAC: continue
+        out.append(NORM.get(ch, ch)); idx.append(i)
+    return ''.join(out), idx
+
+def disp_of(s):
+    return re.sub(r'\s+', ' ', ''.join(ch for ch in s if ord(ch) not in DIAC)).strip()
+
+def key_of(s):
+    t = ''.join(NORM.get(ch, ch) for ch in s if ord(ch) not in DIAC)
+    t = re.sub(r'[\u061F\u060C\u061B:؛.,،\-–—()\[\]{}"«»\u201c\u201d]', ' ', t)
+    return re.sub(r'\s+', ' ', t).strip()
+
+CONNECT = ['وحدثنا','وحدثني','حدثناهم','حدثناه','حدثنيه','حدثنا','حدثني','حدثنه',
+           'وأخبرنا','أخبرناه','أخبرني','أخبرنا','أنبأنا','أنبأني','يحدثنا','يحدثني','يحدث',
+           'سمعنا','سمعت','سمع','قالت','قالوا','تقول','يقول','قال','عن','أنه','أنها','أن','ح']
+CONNECT_S = sorted({key_of(c) for c in CONNECT}, key=len, reverse=True)
+L = '\u0621-\u064A'
+CONN_RE = re.compile(r'(?<![' + L + r'])(' + '|'.join(CONNECT_S) + r')(?![' + L + r'])')
+PROPHET = re.compile(r'(?<![' + L + r'])(رسول الله|النبي|النبي صلي الله عليه وسلم)(?![' + L + r'])')
+TAIL = ['على المنبر','علي المنبر','وهو','يقول','تقول','يحدث','وهي','عند','حتى','حتي','اذا','فاذا','يسمع','سمعت']
+CUT_PREP = [' على ',' علي ',' في ',' عند ',' حتى ',' الي ',' مع ',' يوم ',' بين ']
+GENERIC = {'ابي','ابيه','جده','جدته','امه','عمه','عمته','خاله','مولاه','مولي','اخيه','اخته'}
+
+def clean_name(raw):
+    d = disp_of(raw)
+    for h in ['رضي الله عنهما','رضي الله عنهم','رضي الله عنها','رضي الله عنه','رضى الله عنه',
+              'رحمه الله','رحمها الله','صلى الله عليه وسلم','صلي الله عليه وسلم','عليه السلام','عليها السلام','تعالى','تعالي']:
+        d = d.replace(h, ' ')
+    d = re.sub(r'\s+', ' ', d).strip(' .،؛:()"\'«»-و')
+    for w in TAIL:
+        i = d.find(' ' + w)
+        if i > 2: d = d[:i].strip()
+    for p in CUT_PREP:
+        i = d.find(p)
+        if i > 2 and len(d) - i < 30: d = d[:i].strip()
+    return re.sub(r'\s+', ' ', d).strip(' .،؛:()"\'«»-و ')
+
+def parse_isnad(text):
+    s, idx = strip_map(text)
+    m = PROPHET.search(s)
+    if not m: return [], text.strip()
+    cut = 0
+    for cm in CONN_RE.finditer(s, 0, m.start()): cut = cm.start()
+    if cut == 0: cut = m.start()
+    isnad_s = s[:cut]
+    spans = []; last = 0
+    for cm in CONN_RE.finditer(isnad_s):
+        spans.append((last, cm.start())); last = cm.end()
+    spans.append((last, len(isnad_s)))
+    names = []
+    for a, b in spans:
+        if b - a < 4: continue
+        nm = clean_name(text[idx[a]:idx[b - 1] + 1])
+        if not nm or len(nm) > 42 or len(nm.split()) > 7: continue
+        if re.match(r'^(رسول|النبي|الله|حديث|باب|كتاب)', key_of(nm)): continue
+        names.append(nm)
+    out = []
+    for n in names:
+        if not out or out[-1] != n: out.append(n)
+    return out, text[idx[cut]:].strip()
+
+def fetch():
+    import urllib.request
+    for slug, _, _ in BOOKS:
+        p = f'{SRC}/ab_{slug}.json'
+        if os.path.exists(p) and os.path.getsize(p) > 100000:
+            continue
+        print('download', slug, flush=True)
+        urllib.request.urlretrieve(CORPUS + slug + '.json', p)
+
+
+def main(outdir):
+    os.makedirs(outdir, exist_ok=True)
+    fetch()
+    books_meta = []; narr = {}; links = {}; disp = {}
+    total = 0
+    for slug, title, author in BOOKS:
+        d = json.load(open(f'{SRC}/ab_{slug}.json', encoding='utf-8'))
+        chapters = {c['id']: re.sub(r'^كتاب\s*', '', c['arabic']).strip() for c in d['chapters']}
+        hs = d['hadiths']
+        ns = []; cs = []; ts = []; ix = []
+        for h in hs:
+            txt = re.sub(r'\s+', ' ', h['arabic']).strip()
+            chain, matn = parse_isnad(txt)
+            ns.append(h['idInBook']); cs.append(h['chapterId']); ts.append(txt)
+            ix.append(key_of(matn)[:200])
+            for j, nm in enumerate(chain):
+                k = key_of(nm)
+                if k in GENERIC or len(k) < 3: continue
+                narr[k] = narr.get(k, 0) + 1
+                disp.setdefault(k, nm)
+                Lk = links.setdefault(k, {'up': {}, 'down': {}})
+                if j + 1 < len(chain):
+                    nk = key_of(chain[j + 1]); Lk['up'][nk] = Lk['up'].get(nk, 0) + 1
+                if j > 0:
+                    nk = key_of(chain[j - 1]); Lk['down'][nk] = Lk['down'].get(nk, 0) + 1
+        json.dump({'slug': slug, 'n': ns, 'c': cs, 't': ts},
+                  open(f'{outdir}/{slug}.json', 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
+        json.dump({'slug': slug, 'n': ns, 'c': cs, 's': ix},
+                  open(f'{outdir}/{slug}-ix.json', 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
+        cc = {}
+        for c in cs: cc[c] = cc.get(c, 0) + 1
+        chs = [{'id': cid, 'name': chapters.get(cid, 'باب'), 'n': cc[cid]} for cid in sorted(cc) if cc[cid]]
+        books_meta.append({'slug': slug, 'title': title, 'author': author, 'total': len(hs), 'chapters': chs})
+        total += len(hs)
+        print(f'{slug}: {len(hs)} hadiths, {len(chs)} chapters', flush=True)
+    narrs = []
+    for k, cnt in sorted(narr.items(), key=lambda kv: -kv[1]):
+        if cnt < 5: continue
+        Lk = links.get(k, {'up': {}, 'down': {}})
+        narrs.append({'name': disp.get(k, k), 'count': cnt,
+                      'up': [[disp.get(u, u), c] for u, c in sorted(Lk['up'].items(), key=lambda kv: -kv[1])[:6]],
+                      'down': [[disp.get(u, u), c] for u, c in sorted(Lk['down'].items(), key=lambda kv: -kv[1])[:6]]})
+    json.dump({'books': books_meta, 'totalHadith': total, 'totalNarrators': len(narrs)},
+              open(f'{outdir}/catalog.json', 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
+    json.dump(narrs, open(f'{outdir}/narrators-full.json', 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
+    print('TOTAL', total, 'narrators', len(narrs), flush=True)
+
+
+
+# ---------------- packaging: chunks, indexes, wird, quiz, hero ----------------
+def package(outdir):
+    import random
+    random.seed(5)
+    CH = 1500
+    cat = json.load(open(f'{outdir}/catalog.json', encoding='utf-8'))
+    for b in cat['books']:
+        slug = b['slug']
+        d = json.load(open(f'{outdir}/{slug}.json', encoding='utf-8'))
+        n, c, t = d['n'], d['c'], d['t']
+        b['nlist'] = ','.join(str(x) for x in n)
+        b['chunks'] = 0
+        for k in range(0, len(n), CH):
+            part = {'n': n[k:k + CH], 'c': c[k:k + CH], 't': t[k:k + CH]}
+            json.dump(part, open(f'{outdir}/{slug}-{k // CH + 1}.json', 'w', encoding='utf-8'),
+                      ensure_ascii=False, separators=(',', ':'))
+            b['chunks'] += 1
+        ix = json.load(open(f'{outdir}/{slug}-ix.json', encoding='utf-8'))
+        json.dump({'slug': slug, 'n': ix['n'], 'c': ix['c'], 's': ix['s']},
+                  open(f'{outdir}/{slug}-ix.json', 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
+        ranges = []
+        for i, cid in enumerate(c):
+            if ranges and ranges[-1][0] == cid:
+                ranges[-1][2] = i + 1
+            else:
+                ranges.append([cid, i, i + 1])
+        b['chapmap'] = ranges
+        os.remove(f'{outdir}/{slug}.json')
+    json.dump(cat, open(f'{outdir}/catalog.json', 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
+    allh = []
+    for b in cat['books']:
+        slug = b['slug']
+        for k in range(1, b['chunks'] + 1):
+            d = json.load(open(f'{outdir}/{slug}-{k}.json', encoding='utf-8'))
+            for i in range(len(d['n'])):
+                allh.append({'b': slug, 'bt': b['title'], 'n': d['n'][i], 't': d['t'][i]})
+    pool = [h for h in allh if 60 <= len(h['t']) <= 700]
+    random.shuffle(pool)
+    json.dump([{'b': h['b'], 'bt': h['bt'], 'n': h['n'], 't': h['t']} for h in pool[:366]],
+              open(f'{outdir}/wird-full.json', 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
+    titles = [b['title'] for b in cat['books']]
+    cands = [h for h in allh if 60 <= len(h['t']) <= 420]
+    random.shuffle(cands)
+    qs = []
+    for h in cands[:70]:
+        opts = [h['bt']] + random.sample([t for t in titles if t != h['bt']], 3)
+        random.shuffle(opts)
+        qs.append({'q': 'من أي كتاب هذا الحديث؟', 'text': h['t'][:150] + ('…' if len(h['t']) > 150 else ''),
+                   'opts': opts, 'a': opts.index(h['bt']), 'ref': h['b'] + str(h['n'])})
+    random.shuffle(qs)
+    json.dump(qs, open(f'{outdir}/quiz-full.json', 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
+    bk = json.load(open(f'{outdir}/bukhari-1.json', encoding='utf-8'))
+    i0 = bk['n'].index(1)
+    json.dump({'n': 1, 'b': 'bukhari', 'book': 'صحيح البخاري', 't': bk['t'][i0],
+               'stats': {'hadith': cat['totalHadith'], 'narr': cat['totalNarrators'], 'books': len(cat['books']),
+                         'chapters': sum(len(x['chapters']) for x in cat['books'])}},
+              open(f'{outdir}/hero-full.json', 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
+    print('packaged', sum(b['chunks'] for b in cat['books']), 'chunks', flush=True)
+
+
+main(sys.argv[1] if len(sys.argv) > 1 else 'full')
+package(sys.argv[1] if len(sys.argv) > 1 else 'full')
