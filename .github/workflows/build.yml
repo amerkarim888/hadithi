@@ -5,6 +5,7 @@ on:
   push:
     paths:
       - 'build_repo.py'
+      - 'hadithi-2.js'
       - '.github/workflows/build.yml'
 
 permissions:
@@ -31,6 +32,7 @@ jobs:
         run: |
           set -e
           if [ -f "hadithi (3).js" ]; then git mv -f "hadithi (3).js" hadithi.js; fi
+          if [ -f "hadithi-2.js" ]; then git mv -f "hadithi-2.js" hadithi.js; fi
           for f in app.js books.json bukhari.json muslim.json abudawud.json tirmidhi.json \
                    nasai.json ibnmajah.json search.json "search (2).json" quiz.json \
                    "quiz2 (3).json" "app (2).js" "index (2).html" "style (2).css" \
