@@ -71,17 +71,7 @@
 </nav>
 
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
-<script>
-/* data-file map + image path fix: keeps the app pointing at the current index/quiz files and photo */
-(function(){
-  var f=window.fetch;
-  window.fetch=function(u,o){ if(typeof u==='string'){ u=u.replace('search.json','search%20(2).json').replace('quiz.json','quiz2%20(3).json'); } return f.call(this,u,o); };
-  function fixImg(){ var l=document.querySelectorAll('img[src="assets/amer.jpg"]'); for(var i=0;i<l.length;i++){ l[i].src='amer.jpg'; } }
-  document.addEventListener('DOMContentLoaded',fixImg);
-  window.addEventListener('hashchange',function(){ setTimeout(fixImg,80); });
-  try{ new MutationObserver(fixImg).observe(document.documentElement,{childList:true,subtree:true}); }catch(e){}
-})();
-</script>
-<script src="app.js"></script>
+
+<script src="hadithi.js"></script>
 </body>
 </html>
