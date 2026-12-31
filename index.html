@@ -17,6 +17,19 @@
 .book .bar{display:none}
 .field .muted{display:none}
 .saw{font-size:.5em;vertical-align:.18em}
+.hukm-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.hukm-badge{display:inline-flex;align-items:center;gap:6px;padding:7px 16px;border-radius:999px;font-size:14px;font-weight:700;border:1px solid rgba(243,237,226,.18);background:rgba(243,237,226,.06);color:#F3EDE2}
+.hukm-badge.sahih{background:rgba(46,160,110,.16);border-color:rgba(46,160,110,.45);color:#7FE0AE}
+.hukm-badge.hasan{background:rgba(214,168,74,.16);border-color:rgba(214,168,74,.45);color:#EBC97E}
+.hukm-badge.daif{background:rgba(196,84,84,.16);border-color:rgba(196,84,84,.45);color:#F0A0A0}
+.hukm-badge.mixed{background:rgba(150,150,170,.16);border-color:rgba(150,150,170,.45);color:#CFCFDC}
+.hukm-badge.none{background:rgba(243,237,226,.04);border-color:rgba(243,237,226,.18);color:#B9B4AB;font-weight:600}
+.hukm-list{list-style:none;margin:16px 0 0;padding:0;display:grid;gap:8px}
+.hukm-list li{display:flex;justify-content:space-between;gap:14px;align-items:baseline;padding:10px 14px;border:1px solid rgba(243,237,226,.1);border-radius:12px;background:rgba(243,237,226,.03)}
+.gr-name{font-size:13.5px;color:#CFC8BC}
+.gr-val{font-size:14px;font-weight:700}
+.gr-val.sahih{color:#7FE0AE}.gr-val.hasan{color:#EBC97E}.gr-val.daif{color:#F0A0A0}.gr-val.other{color:#CFCFDC}
+
 </style>
 </head>
 <body>
@@ -72,6 +85,6 @@
 
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-<script src="hadithi.js?v=2"></script>
+<script src="hadithi.js?v=3"></script>
 </body>
 </html>

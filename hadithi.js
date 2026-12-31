@@ -46,7 +46,7 @@
   }
   async function hadithAt(slug, i) {
     var d = await chunk(slug, chunkOf(i)), o = i % CH;
-    return { n: d.n[o], c: d.c[o], t: d.t[o] };
+    return { n: d.n[o], c: d.c[o], t: d.t[o], g: d.g ? d.g[o] : null };
   }
   function norm(s) {
     return String(s || '')
@@ -304,7 +304,8 @@
       }).join('');
 
     mount('<div class="hd-head"><div class="hd-ref"><a href="#books" style="color:var(--pearl3)">الكتب الستة</a><span>/</span><span>' + esc(b.title) + '</span></div>' +
-      '<h1>' + esc(b.title) + '</h1><p class="lead" style="margin-top:8px">' + esc(b.author) + ' — ' + toAr(b.total) + ' حديثًا كاملًا.</p></div>' +
+      '<h1>' + esc(b.title) + '</h1><p class="lead" style="margin-top:8px">' + esc(b.author) + ' — ' + toAr(b.total) + ' حديثًا كاملًا' +
+        (b.graded ? '، منها ' + toAr(b.graded) + ' بحكم مذكور في المصدر.' : '. لا يحمل مصدر هذا الكتاب حكمًا على أحاديثه.') + '</p></div>' +
       '<div class="split"><aside class="side">' + side + '</aside><div id="hlist"><div class="empty"><b>جارٍ تحميل الأحاديث…</b><span class="muted">' + esc(b.title) + '</span></div></div></div>' +
       '<div style="text-align:center;margin-top:18px" id="morewrap"></div>');
 
@@ -325,6 +326,27 @@
     moreBtn();
   }
 
+  var HUKM_LBL = { sahih: 'صحيح', hasan: 'حسن', daif: 'ضعيف', other: 'حكم من المصدر' };
+  function hukmHTML(g) {
+    var head = '<div class="eyebrow">الحكم</div><h2 style="font-size:24px;margin:6px 0 14px">حكم الحديث</h2>';
+    if (!g || !g.length) {
+      return '<section class="sect">' + head +
+        '<div class="hukm-row"><span class="hukm-badge none">غير مذكور في المصدر</span></div>' +
+        '<p class="muted" style="font-size:13.5px;line-height:1.9;margin:10px 0 0">مصدر نص هذا الحديث لا يحمل حكمًا عليه. لا نستنتج حكمًا ولا ننقله من كتاب أو ترقيم آخر.</p></section>';
+    }
+    var cls = [], seen = {};
+    g.forEach(function (r) { if (!seen[r[2]]) { seen[r[2]] = 1; cls.push(r[2]); } });
+    var lbl = cls.length > 1 ? 'مختلف فيه' : (HUKM_LBL[cls[0]] || 'حكم من المصدر');
+    var tone = cls.length > 1 ? 'mixed' : cls[0];
+    var rows = g.map(function (r) {
+      return '<li><span class="gr-name">' + esc(r[0]) + '</span><span class="gr-val ' + r[2] + '">' + esc(r[1]) + '</span></li>';
+    }).join('');
+    return '<section class="sect">' + head +
+      '<div class="hukm-row"><span class="hukm-badge ' + tone + '">' + esc(lbl) + '</span>' +
+      '<span class="muted" style="font-size:13px">بحسب من حكم عليه في المصدر</span></div>' +
+      '<ul class="hukm-list">' + rows + '</ul>' +
+      '<p class="muted" style="font-size:13px;line-height:1.9;margin:10px 0 0">الحكم مأخوذ كما ورد مع هذا الحديث في مصدره، بأسماء أصحابه. لا نستنتج حكمًا ولا ننقله من ترقيم آخر.</p></section>';
+  }
   async function hadith(id) {
     loading();
     var slug = slugFromId(id), n = parseInt(id.slice(2), 10);
@@ -351,6 +373,7 @@
         '<details style="margin-top:20px"><summary style="cursor:pointer;font-size:13.5px;color:var(--pearl3)">النص كاملًا بالسند كما في الكتاب</summary>' +
         '<div class="full">' + esc(h.t) + '</div></details>' +
       '</div>' +
+      hukmHTML(h.g) +
       '<section class="sect"><div class="eyebrow">السند</div><h2 style="font-size:24px;margin:6px 0 14px">من نقله إلى الكتاب</h2>' +
         '<div class="isnad-row">' + isnaHTML(is.ch) + '</div></section>' +
       '<div class="actions">' +

@@ -80,6 +80,89 @@ def parse_isnad(text):
         if not out or out[-1] != n: out.append(n)
     return out, text[idx[cut]:].strip()
 
+# ---------------- grades (الحكم) from the sunnah.com grading set ----------------
+FA = 'https://cdn.jsdelivr.net/gh/fawazahmed0/hadith-api@1/editions/'
+SCHOLAR = {
+ 'Al-Albani': 'الألباني',
+ 'Muhammad Muhyi Al-Din Abdul Hamid': 'محمد محيي الدين عبد الحميد',
+ 'Shuaib Al Arnaut': 'شعيب الأرنؤوط',
+ 'Zubair Ali Zai': 'زبير علي زاي',
+ 'Ahmad Muhammad Shakir': 'أحمد محمد شاكر',
+ 'Bashar Awad Maarouf': 'بشار عواد معروف',
+ 'Abu Ghuddah': 'عبد الفتاح أبو غدة',
+ 'Muhammad Fouad Abd al-Baqi': 'محمد فؤاد عبد الباقي',
+ 'Muhammad Fouad Abd al-Baqi': 'محمد فؤاد عبد الباقي',
+ 'Salim Al-Hilali': 'سليم الهلالي',
+ 'Darussalam': 'دار السلام',
+ 'Hasan': 'حسن',
+}
+GRADE_RULES = [
+ (r'Sahih\s+Bukhari.*Sahih\s+Muslim|Sahih\s+Muslim.*Sahih\s+Bukhari|Agreed\s+Upon', 'صحيح — متفق عليه', 'sahih'),
+ (r'Sahih\s+Bukhari', 'صحيح — رواه البخاري', 'sahih'),
+ (r'Sahih\s+Muslim', 'صحيح — رواه مسلم', 'sahih'),
+ (r'Very\s+Daif\s+Isnaad', 'إسناده ضعيف جدًا', 'daif'),
+ (r'Very\s+Daif', 'ضعيف جدًا', 'daif'),
+ (r'Sahih\s+Lighairihi', 'صحيح لغيره', 'sahih'),
+ (r'Hasan\s+Lighairihi', 'حسن لغيره', 'hasan'),
+ (r'Sahih\s+Isnaad\s+Mursal|Isnaad\s+Sahih\s+Mursal', 'إسناده صحيح مرسل', 'sahih'),
+ (r'Sahih\s+Isnaad\s+Mauquf|Sahih\s+Isnaad\s+Muquf', 'إسناده صحيح موقوف', 'sahih'),
+ (r'Sahih\s+Isnaad\s+Maqtu', 'إسناده صحيح مقطوع', 'sahih'),
+ (r'Sahih\s+Muquf|Sahih\s+Mauquf', 'صحيح موقوف', 'sahih'),
+ (r'Sahih\s+Maqtu', 'صحيح مقطوع', 'sahih'),
+ (r'Sahih\s+Matn', 'صحيح المتن', 'sahih'),
+ (r'Sahih\s+Mutawatir', 'صحيح متواتر', 'sahih'),
+ (r'Sahih\s+Hadith', 'حديث صحيح', 'sahih'),
+ (r'Isnaad\s+Sahih|Sahih\s+Isnaad', 'إسناده صحيح', 'sahih'),
+ (r'Isnaad\s+Hasan|Hasan\s+Isnaad', 'إسناده حسن', 'hasan'),
+ (r'Daif\s+Isnaad|Isnaad\s+Daif|Sanad\s+Daif', 'إسناده ضعيف', 'daif'),
+ (r'Hasan\s+Sahih', 'حسن صحيح', 'hasan'),
+ (r'Sahih', 'صحيح', 'sahih'),
+ (r'Hasan', 'حسن', 'hasan'),
+ (r'Daif', 'ضعيف', 'daif'),
+ (r'Mawdu', 'موضوع', 'daif'),
+ (r'Batil', 'باطل', 'daif'),
+ (r'Shadh', 'شاذ', 'daif'),
+ (r'Munkar', 'منكر', 'daif'),
+ (r'Maqtu', 'مقطوع', 'other'),
+]
+def grade_ar(g):
+    s = re.sub(r'\([0-9]+\)', ' ', g or '')
+    s = re.sub(r'\s+', ' ', s).strip()
+    if not s or s == '-': return None
+    for pat, ar, cls in GRADE_RULES:
+        if re.search(pat, s, re.I):
+            return [ar, cls]
+    return [s, 'other']
+
+def load_grades(slugs):
+    import urllib.request
+    out = {}
+    for slug in slugs:
+        fa_p = f'{SRC}/fa_{slug}.json'; en_p = f'{SRC}/faeng_{slug}.json'
+        for url, p in ((FA + 'ara-' + slug + '.json', fa_p), (FA + 'eng-' + slug + '.json', en_p)):
+            if not (os.path.exists(p) and os.path.getsize(p) > 100000):
+                print('download grades', os.path.basename(p), flush=True)
+                urllib.request.urlretrieve(url, p)
+        fa = json.load(open(fa_p, encoding='utf-8'))['hadiths']
+        en = json.load(open(en_p, encoding='utf-8'))['hadiths']
+        gnum = {}
+        for h in en:
+            gl = h.get('grades') or []
+            rows = []
+            for g in gl:
+                t = grade_ar(g.get('grade', ''))
+                if not t: continue
+                rows.append([SCHOLAR.get(g.get('name', ''), g.get('name', '')), t[0], t[1]])
+            if rows: gnum[h['hadithnumber']] = rows
+        tmap = {}
+        for h in fa:
+            k = re.sub(r'\s+', '', h.get('text', '') or '')
+            if k and h['hadithnumber'] in gnum:
+                tmap.setdefault(k, gnum[h['hadithnumber']])
+        out[slug] = tmap
+        print(f'{slug}: {len(gnum)} graded numbers, {len(tmap)} distinct graded texts', flush=True)
+    return out
+
 def fetch():
     import urllib.request
     for slug, _, _ in BOOKS:
@@ -95,15 +178,21 @@ def main(outdir):
     fetch()
     books_meta = []; narr = {}; links = {}; disp = {}
     total = 0
+    G = load_grades([b[0] for b in BOOKS])
     for slug, title, author in BOOKS:
         d = json.load(open(f'{SRC}/ab_{slug}.json', encoding='utf-8'))
         chapters = {c['id']: re.sub(r'^كتاب\s*', '', c['arabic']).strip() for c in d['chapters']}
         hs = d['hadiths']
-        ns = []; cs = []; ts = []; ix = []
+        ns = []; cs = []; ts = []; ix = []; gs = []
+        gmap = G.get(slug, {})
+        graded = 0
         for h in hs:
             txt = re.sub(r'\s+', ' ', h['arabic']).strip()
             chain, matn = parse_isnad(txt)
             ns.append(h['idInBook']); cs.append(h['chapterId']); ts.append(txt)
+            rows = gmap.get(re.sub(r'\s+', '', txt))
+            if rows: graded += 1
+            gs.append(rows or None)
             ix.append(key_of(matn)[:200])
             for j, nm in enumerate(chain):
                 k = key_of(nm)
@@ -115,14 +204,16 @@ def main(outdir):
                     nk = key_of(chain[j + 1]); Lk['up'][nk] = Lk['up'].get(nk, 0) + 1
                 if j > 0:
                     nk = key_of(chain[j - 1]); Lk['down'][nk] = Lk['down'].get(nk, 0) + 1
-        json.dump({'slug': slug, 'n': ns, 'c': cs, 't': ts},
+        json.dump({'slug': slug, 'n': ns, 'c': cs, 't': ts, 'g': gs},
                   open(f'{outdir}/{slug}.json', 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
         json.dump({'slug': slug, 'n': ns, 'c': cs, 's': ix},
                   open(f'{outdir}/{slug}-ix.json', 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
         cc = {}
         for c in cs: cc[c] = cc.get(c, 0) + 1
         chs = [{'id': cid, 'name': chapters.get(cid, 'باب'), 'n': cc[cid]} for cid in sorted(cc) if cc[cid]]
-        books_meta.append({'slug': slug, 'title': title, 'author': author, 'total': len(hs), 'chapters': chs})
+        books_meta.append({'slug': slug, 'title': title, 'author': author, 'total': len(hs),
+                           'graded': graded, 'chapters': chs})
+        print(f'{slug}: graded {graded}/{len(hs)}', flush=True)
         total += len(hs)
         print(f'{slug}: {len(hs)} hadiths, {len(chs)} chapters', flush=True)
     narrs = []
@@ -132,7 +223,8 @@ def main(outdir):
         narrs.append({'name': disp.get(k, k), 'count': cnt,
                       'up': [[disp.get(u, u), c] for u, c in sorted(Lk['up'].items(), key=lambda kv: -kv[1])[:6]],
                       'down': [[disp.get(u, u), c] for u, c in sorted(Lk['down'].items(), key=lambda kv: -kv[1])[:6]]})
-    json.dump({'books': books_meta, 'totalHadith': total, 'totalNarrators': len(narrs)},
+    json.dump({'books': books_meta, 'totalHadith': total, 'totalNarrators': len(narrs),
+               'totalGraded': sum(b.get('graded', 0) for b in books_meta)},
               open(f'{outdir}/catalog.json', 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
     json.dump(narrs, open(f'{outdir}/narrators-full.json', 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
     print('TOTAL', total, 'narrators', len(narrs), flush=True)
@@ -149,10 +241,13 @@ def package(outdir):
         slug = b['slug']
         d = json.load(open(f'{outdir}/{slug}.json', encoding='utf-8'))
         n, c, t = d['n'], d['c'], d['t']
+        g = d.get('g') or [None] * len(n)
         b['nlist'] = ','.join(str(x) for x in n)
         b['chunks'] = 0
         for k in range(0, len(n), CH):
             part = {'n': n[k:k + CH], 'c': c[k:k + CH], 't': t[k:k + CH]}
+            if any(x for x in g[k:k + CH]):
+                part['g'] = g[k:k + CH]
             json.dump(part, open(f'{outdir}/{slug}-{k // CH + 1}.json', 'w', encoding='utf-8'),
                       ensure_ascii=False, separators=(',', ':'))
             b['chunks'] += 1
