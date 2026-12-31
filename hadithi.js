@@ -344,8 +344,11 @@
     }
     var cls = [], seen = {};
     g.forEach(function (r) { if (!seen[r[2]]) { seen[r[2]] = 1; cls.push(r[2]); } });
-    var lbl = cls.length > 1 ? 'مختلف فيه' : (HUKM_LBL[cls[0]] || 'حكم من المصدر');
-    var tone = cls.length > 1 ? 'mixed' : cls[0];
+    var ok = cls.filter(function (x) { return x === 'sahih' || x === 'hasan'; });
+    var lbl, tone;
+    if (cls.length === 1) { lbl = HUKM_LBL[cls[0]] || 'حكم من المصدر'; tone = cls[0]; }
+    else if (ok.length === cls.length) { lbl = (cls.indexOf('sahih') > -1 && cls.indexOf('hasan') > -1) ? 'حسن صحيح' : (HUKM_LBL[cls[0]] || 'مقبول'); tone = 'sahih'; }
+    else { lbl = 'مختلف فيه'; tone = 'mixed'; }
     var rows = g.map(function (r) {
       return '<li><span class="gr-name">' + esc(r[0]) + '</span><span class="gr-val ' + r[2] + '">' + esc(r[1]) + '</span></li>';
     }).join('');
@@ -629,51 +632,6 @@
   }
 
   var NARR = null;
-  async function narrators(q) {
-    loading();
-    var list;
-    try { list = NARR || (NARR = await getJSON('narrators-full.json')); } catch (e) { return fail(e.message); }
-    var q0 = q ? decodeURIComponent(q) : '';
-    mount('<div class="eyebrow">الرواة</div><h1>الرواة في الأسانيد</h1>' +
-      '<p class="lead">' + toAr(list.length) + ' راويًا ظهروا في أسانيد الكتب الستة، ولكل راوٍ رقم في السجل. كل اسم هنا مأخوذ من نص السند، وله صفحة تجمع من روى عنهم ومن روى عنه.</p>' +
-      '<div class="toolbar"><div class="field"><span class="muted">' + ico('check') + '</span><input id="nq" placeholder="ابحث باسم الراوي" value="' + esc(q0) + '"></div></div>' +
-      '<div id="nres"></div>');
-    var input = document.getElementById('nq');
-    function draw() {
-      var t = norm(input.value);
-      var f = list.filter(function (n) { return !t || norm(n.name).indexOf(t) > -1; }).slice(0, 60);
-      document.getElementById('nres').innerHTML = f.length ? '<div class="grid g3">' + f.map(function (n) {
-        return '<a class="card ncard" href="#narrator/' + encodeURIComponent(n.name) + '"><div class="nm"><span class="nnum">' + toAr(n.num) + '</span>' + esc(n.name) + '</div>' +
-          '<div class="ct">' + toAr(n.count) + ' موضعًا في الأسانيد' + (n.comp ? ' · ' + toAr(n.comp) + ' منها عن النبي ﷺ مباشرة' : '') + '</div></a>';
-      }).join('') + '</div>' : '<div class="empty"><b>لا نتيجة</b></div>';
-    }
-    input.addEventListener('input', draw);
-    draw();
-  }
-
-  async function narrator(name) {
-    loading();
-    var list, n;
-    try { list = NARR || (NARR = await getJSON('narrators-full.json')); } catch (e) { return fail(e.message); }
-    var nm = decodeURIComponent(name);
-    n = list.filter(function (x) { return x.name === nm; })[0];
-    if (!n) return fail('الراوي غير موجود');
-    var rel = function (arr) {
-      return arr.length ? '<div class="rel">' + arr.map(function (p) {
-        return '<a href="#narrator/' + encodeURIComponent(p[0]) + '">' + esc(p[0]) + ' <span style="color:var(--pearl3)">' + toAr(p[1]) + '</span></a>';
-      }).join('') + '</div>' : '<span class="muted">لم يظهر في هذه الأسانيد</span>';
-    };
-    mount('<div class="hd-head"><div class="hd-ref"><a href="#narrators" style="color:var(--pearl3)">الرواة</a><span>/</span><span>' + esc(n.name) + '</span></div>' +
-        '<h1 style="font-family:var(--serif)">' + esc(n.name) + '</h1>' +
-        '<div class="hd-ref" style="margin-top:10px"><span class="tag em">' + toAr(n.count) + ' حديثًا</span><span class="tag">من أسانيد الكتب الستة</span></div></div>' +
-      '<div class="grid g2">' +
-        '<div class="card"><div class="k">يروي عنهم</div><h3 style="font-size:17px;margin:6px 0 12px">من فوقه في السند</h3>' + rel(n.up || []) + '</div>' +
-        '<div class="card"><div class="k">يروي عنه</div><h3 style="font-size:17px;margin:6px 0 12px">من تحته في السند</h3>' + rel(n.down || []) + '</div>' +
-      '</div>' +
-      '<div class="actions" style="margin-top:22px"><a class="btn ghost sm" href="#check/' + encodeURIComponent(n.name) + '">ابحث باسمه في نصوص الأحاديث</a><a class="btn ghost sm" href="#narrators">كل الرواة</a></div>' +
-      '<div class="note" style="margin-top:22px">هذه الصفحة مبنية على مواضع الاسم في الأسانيد داخل الكتب الستة، لا على ترجمة كاملة للراوي؛ فالأسماء قد تتشابه، والحكم على الراوي له كتبه.</div>');
-  }
-
   var WIRD = null;
   async function wird() {
     loading();
