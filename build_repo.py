@@ -2,9 +2,15 @@
 import json, re, os, sys
 
 SRC = '/tmp'
-CORPUS_SLUGS = {'bukhari', 'muslim', 'abudawud', 'tirmidhi', 'nasai', 'ibnmajah', 'malik', 'darimi', 'ahmed'}
-CORPUS = {k: 'https://raw.githubusercontent.com/AhmedBaset/hadith-json/main/db/by_book/the_9_books/' + k + '.json' for k in CORPUS_SLUGS}
-FA_ONLY = {'nawawi': 'nawawi'}
+BASE = 'https://raw.githubusercontent.com/AhmedBaset/hadith-json/main/db/by_book/'
+CORPUS = {k: BASE + 'the_9_books/' + k + '.json' for k in
+          ['bukhari', 'muslim', 'abudawud', 'tirmidhi', 'nasai', 'ibnmajah', 'malik', 'darimi', 'ahmed']}
+CORPUS.update({k: BASE + 'other_books/' + v + '.json' for k, v in {
+    'riyad': 'riyad_assalihin', 'shamail': 'shamail_muhammadiyah', 'bulugh': 'bulugh_almaram',
+    'adab': 'aladab_almufrad', 'mishkat': 'mishkat_almasabih'}.items()})
+CORPUS.update({k: BASE + 'forties/' + v + '.json' for k, v in {
+    'nawawi': 'nawawi40', 'qudsi': 'qudsi40'}.items()})
+FA_ONLY = {}
 BOOKS = [
     ('bukhari',  'صحيح البخاري', 'الإمام محمد بن إسماعيل البخاري'),
     ('muslim',   'صحيح مسلم', 'الإمام مسلم بن الحجاج النيسابوري'),
@@ -15,6 +21,12 @@ BOOKS = [
     ('malik',    'موطأ مالك', 'الإمام مالك بن أنس'),
     ('darimi',   'سنن الدارمي', 'الإمام عبد الله بن عبد الرحمن الدارمي'),
     ('nawawi',   'الأربعون النووية', 'الإمام يحيى بن شرف النووي'),
+    ('riyad',    'رياض الصالحين', 'الإمام يحيى بن شرف النووي'),
+    ('bulugh',   'بلوغ المرام', 'الحافظ ابن حجر العسقلاني'),
+    ('adab',     'الأدب المفرد', 'الإمام محمد بن إسماعيل البخاري'),
+    ('shamail',  'الشمائل المحمدية', 'الإمام أبو عيسى الترمذي'),
+    ('mishkat',  'مشكاة المصابيح', 'الإمام محمد بن عبد الله الخطيب التبريزي'),
+    ('qudsi',    'الأربعون القدسية', 'أحاديث قدسية مجموعة'),
 ]
 DIAC = set(range(0x064B, 0x0660)) | {0x0670, 0x0653, 0x0654, 0x0655, 0x0640}
 for r in [(0x06D6, 0x06ED), (0x08D3, 0x08FF)]:
