@@ -5,6 +5,18 @@
   function toAr(n) { return String(n).replace(/\d/g, function (d) { return AR[+d]; }); }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
 
+
+  var ICO = {
+    books: '<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M5 4.5h9.5a3 3 0 0 1 3 3V20H8a3 3 0 0 1-3-3V4.5Z"/><path d="M5 17h12.5"/></svg>',
+    check: '<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></svg>',
+    narr: '<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="6" r="2.6"/><circle cx="6" cy="18" r="2.6"/><circle cx="18" cy="18" r="2.6"/><path d="M12 8.6v3.2M12 11.8 6.8 15.6M12 11.8l5.2 3.8"/></svg>',
+    learn: '<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 3.5 14 9l5.5 2-5.5 2-2 5.5-2-5.5L4.5 11 10 9Z"/></svg>',
+    moon: '<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M20 14.5A8 8 0 0 1 9.5 4 8.2 8.2 0 1 0 20 14.5Z"/></svg>',
+    spark: '<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M18 6l-2.5 2.5M8.5 15.5 6 18"/></svg>',
+    terms: '<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 5.5h7v14H4zM13 5.5h7v14h-7z"/><path d="M6.5 9h2M15.5 9h2"/></svg>'
+  };
+  function ico(k) { return '<span class="ic">' + (ICO[k] || ICO.learn) + '</span>'; }
+
   var cache = {};
   function getJSON(u) {
     if (!cache[u]) cache[u] = fetch(u).then(function (r) { if (!r.ok) throw new Error(u); return r.json(); })
@@ -74,7 +86,7 @@
       '<section class="hero">' +
         '<div>' +
           '<div class="eyebrow">منصة عامر كريم · AMER</div>' +
-          '<h1>من النبي ﷺ <span class="accent">إلى كتابك</span></h1>' +
+          '<h1>من النبي <span class="saw">ﷺ</span> <span class="accent">إلى كتابك</span></h1>' +
           '<p class="lead">افتح أي حديث من الكتب الستة، وشاهد رواته واحدًا واحدًا، واقرأ نصّه كاملًا، وتحقّق من حديث سمعته: هل ورد في كتبنا؟</p>' +
           '<div class="hero-actions">' +
             '<a class="btn primary" href="#books">ابدأ من الكتب الستة</a>' +
@@ -100,10 +112,10 @@
       '<section class="sect">' +
         '<div class="sect-head"><div><div class="eyebrow">أبواب المنصة</div><h2>أربعة أبواب تقودك إلى الحديث</h2></div></div>' +
         '<div class="grid g4">' +
-          card('#books', '❖', 'الكتب الستة', 'النصوص بالتشكيل، والأبواب، وسند كل حديث راويًا راويًا.') +
-          card('#check', '⌕', 'تحقّق من حديث', 'الصق نصًّا سمعته، وانظر هل ورد في الكتب الستة وفي أيّها.') +
-          card('#narrators', '◍', 'الرواة', 'من روى عن من: شبكة الرواة كما تظهر في أسانيد هذه المختارات.') +
-          card('#learn', '✦', 'تعلّم', 'وِرد يومي، ومصطلحات الحديث، واختبر نفسك في الأسانيد.') +
+          card('#books', 'books', 'الكتب الستة', 'النصوص بالتشكيل، والأبواب، وسند كل حديث راويًا راويًا.') +
+          card('#check', 'check', 'تحقّق من حديث', 'الصق نصًّا سمعته، وانظر هل ورد في الكتب الستة وفي أيّها.') +
+          card('#narrators', 'narr', 'الرواة', 'من روى عن من: شبكة الرواة كما تظهر في أسانيد هذه المختارات.') +
+          card('#learn', 'learn', 'تعلّم', 'وِرد يومي، ومصطلحات الحديث، واختبر نفسك في الأسانيد.') +
         '</div>' +
       '</section>' +
 
@@ -128,8 +140,8 @@
     mount(html);
     loadToday();
   }
-  function card(href, ico, title, text) {
-    return '<a class="card" href="' + href + '"><div class="card-ico">' + ico + '</div><h3>' + esc(title) + '</h3><p>' + esc(text) + '</p></a>';
+  function card(href, icoKey, title, text) {
+    return '<a class="card" href="' + href + '"><div class="card-ico">' + ico(icoKey) + '</div><h3>' + esc(title) + '</h3><p>' + esc(text) + '</p></a>';
   }
   async function loadToday() {
     var box = document.getElementById('today');
@@ -160,8 +172,7 @@
         '<div class="num">الكتاب ' + toAr(i + 1) + '</div>' +
         '<h3>' + esc(b.title) + '</h3>' +
         '<div class="au">' + esc(b.author) + '</div>' +
-        '<div class="meta"><span><b>' + toAr(b.kept) + '</b> حديثًا في المختارات</span><span><b>' + toAr(b.chapters.length) + '</b> بابًا</span></div>' +
-        '<div class="bar"><i style="width:' + pct + '%"></i></div>' +
+        '<div class="meta"><span><b>' + toAr(b.kept) + '</b> من ' + toAr(b.total) + ' حديثًا</span><span><b>' + toAr(b.chapters.length) + '</b> بابًا</span></div>' +
         '</a>';
     }).join('');
     mount('<div class="eyebrow">الأحاديث</div><h1>الكتب الستة</h1>' +
@@ -257,7 +268,7 @@
     var q0 = q ? decodeURIComponent(q) : '';
     mount('<div class="eyebrow">الأحاديث</div><h1>تحقّق من حديث</h1>' +
       '<p class="lead">الصق نصًّا سمعته أو قرأته، ونبحث عنه في ' + 'الكتب الستة' + ' بالمختارات المرقمنة. النتيجة تعني: وُجد نصٌّ مطابق أو قريب، أو لم يُوجد.</p>' +
-      '<div class="toolbar"><div class="field"><span class="muted">⌕</span><textarea id="q" rows="3" placeholder="مثال: إنما الأعمال بالنيات">' + esc(q0) + '</textarea></div></div>' +
+      '<div class="toolbar"><div class="field"><span class="muted">' + ico('check') + '</span><textarea id="q" rows="3" placeholder="مثال: إنما الأعمال بالنيات">' + esc(q0) + '</textarea></div></div>' +
       '<div class="actions" style="margin-top:0"><button class="btn primary" id="go">ابحث في الكتب</button><button class="btn ghost" id="clr">مسح</button></div>' +
       '<div id="res" style="margin-top:26px"></div>');
     var ta = document.getElementById('q');
@@ -274,7 +285,7 @@
     if (nq.length < 4) { res.innerHTML = '<div class="note">اكتب أربع كلمات أو أكثر لنبحث بجدوى.</div>'; return; }
     res.innerHTML = '<div class="empty"><b>نبحث…</b><span class="muted">نحمّل فهرس الأحاديث أول مرة فقط</span></div>';
     var idx, m;
-    try { idx = SEARCH || (SEARCH = await getJSON('search.json')); m = await meta(); } catch (e) { return res.innerHTML = '<div class="note">تعذّر تحميل الفهرس.</div>'; }
+    try { idx = SEARCH || (SEARCH = await getJSON('search2%20(2).json')); m = await meta(); } catch (e) { return res.innerHTML = '<div class="note">تعذّر تحميل الفهرس.</div>'; }
     var words = nq.split(' ').filter(function (w) { return w.length > 2; });
     var hits = [];
     for (var i = 0; i < idx.length; i++) {
@@ -305,7 +316,7 @@
     var q0 = q ? decodeURIComponent(q) : '';
     mount('<div class="eyebrow">الرواة</div><h1>الرواة في الأسانيد</h1>' +
       '<p class="lead">' + toAr(list.length) + ' راويًا ظهروا في أسانيد هذه المختارات. كل اسم هنا مأخوذ من نص السند، وله صفحة تجمع من روى عنهم ومن روى عنه.</p>' +
-      '<div class="toolbar"><div class="field"><span class="muted">⌕</span><input id="nq" placeholder="ابحث باسم الراوي" value="' + esc(q0) + '"></div></div>' +
+      '<div class="toolbar"><div class="field"><span class="muted">' + ico('check') + '</span><input id="nq" placeholder="ابحث باسم الراوي" value="' + esc(q0) + '"></div></div>' +
       '<div id="nres"></div>');
     var input = document.getElementById('nq');
     function draw() {
@@ -370,9 +381,9 @@
       '<p class="lead">حديث واحد كل يوم، على قدر وقتك. عُد غدًا فتجده غيره.</p>' +
       '<div class="wird-hero" id="wbox" style="margin-top:24px"></div>' +
       '<div class="grid g3" style="margin-top:30px">' +
-        '<a class="card" href="#quiz"><div class="card-ico">✦</div><h3>اختبر نفسك</h3><p>من أي كتاب هذا الحديث؟ ومن رواه؟ وأكمل السند.</p></a>' +
-        '<a class="card" href="#learn"><div class="card-ico">◈</div><h3>مصطلحات الحديث</h3><p>السند والمتن والصحيح والحسن… بلغة سهلة.</p></a>' +
-        '<a class="card" href="#check"><div class="card-ico">⌕</div><h3>تحقّق من حديث</h3><p>سمعت نصًّا؟ ابحث عنه في الكتب الستة.</p></a>' +
+        '<a class="card" href="#quiz"><div class="card-ico">' + ico('spark') + '</div><h3>اختبر نفسك</h3><p>من أي كتاب هذا الحديث؟ ومن رواه؟ وأكمل السند.</p></a>' +
+        '<a class="card" href="#learn"><div class="card-ico">' + ico('terms') + '</div><h3>مصطلحات الحديث</h3><p>السند والمتن والصحيح والحسن… بلغة سهلة.</p></a>' +
+        '<a class="card" href="#check"><div class="card-ico">' + ico('check') + '</div><h3>تحقّق من حديث</h3><p>سمعت نصًّا؟ ابحث عنه في الكتب الستة.</p></a>' +
       '</div>');
     draw(h);
   }
@@ -380,7 +391,7 @@
   var QZ = null, qi = 0, score = 0, answered = false;
   async function quiz() {
     loading();
-    try { QZ = QZ || await getJSON('quiz.json'); } catch (e) { return fail(e.message); }
+    try { QZ = QZ || await getJSON('quiz2%20(3).json'); } catch (e) { return fail(e.message); }
     qi = 0; score = 0; qstep();
   }
   function qstep() {
@@ -440,9 +451,9 @@
     mount('<div class="eyebrow">تعلّم</div><h1>تعلّم الحديث</h1>' +
       '<p class="lead">ثلاثة أبواب قصيرة: وِرد يومي، ومصطلحات الحديث، واختبار في الأسانيد.</p>' +
       '<div class="grid g3" style="margin-top:26px">' +
-        '<a class="card" href="#wird"><div class="card-ico">☾</div><h3>وِردي</h3><p>حديث واحد كل يوم، على قدر وقتك.</p></a>' +
-        '<a class="card" href="#quiz"><div class="card-ico">✦</div><h3>اختبر نفسك</h3><p>أسئلة مولّدة من نصوص الأحاديث وأسانيدها.</p></a>' +
-        '<a class="card" href="#check"><div class="card-ico">⌕</div><h3>تحقّق من حديث</h3><p>هل هذا النص في الكتب الستة؟</p></a>' +
+        '<a class="card" href="#wird"><div class="card-ico">' + ico('moon') + '</div><h3>وِردي</h3><p>حديث واحد كل يوم، على قدر وقتك.</p></a>' +
+        '<a class="card" href="#quiz"><div class="card-ico">' + ico('spark') + '</div><h3>اختبر نفسك</h3><p>أسئلة مولّدة من نصوص الأحاديث وأسانيدها.</p></a>' +
+        '<a class="card" href="#check"><div class="card-ico">' + ico('check') + '</div><h3>تحقّق من حديث</h3><p>هل هذا النص في الكتب الستة؟</p></a>' +
       '</div>' +
       '<section class="sect"><div class="sect-head"><div><div class="eyebrow">مصطلحات الحديث</div><h2>' + toAr(TERMS.length) + ' مصطلحًا بشرح قصير</h2></div></div>' +
       '<div class="grid g2">' + TERMS.map(function (t) {
