@@ -74,6 +74,7 @@ def parse_isnad(text):
         nm = clean_name(text[idx[a]:idx[b - 1] + 1])
         if not nm or len(nm) > 42 or len(nm.split()) > 7: continue
         if re.match(r'^(رسول|النبي|الله|حديث|باب|كتاب)', key_of(nm)): continue
+        if re.search(r'[{}﴿﴾]', nm) or re.match(r'^(قال|قالت|قلت|يقول|تقول|قالوا)(\s|$)', key_of(nm)): continue
         names.append(nm)
     out = []
     for n in names:
@@ -119,8 +120,8 @@ GRADE_RULES = [
  (r'Sahih', 'صحيح', 'sahih'),
  (r'Hasan', 'حسن', 'hasan'),
  (r'Daif', 'ضعيف', 'daif'),
- (r'Mawdu', 'موضوع', 'daif'),
- (r'Batil', 'باطل', 'daif'),
+ (r'Mawdu', 'موضوع', 'mawdu'),
+ (r'Batil', 'باطل', 'mawdu'),
  (r'Shadh', 'شاذ', 'daif'),
  (r'Munkar', 'منكر', 'daif'),
  (r'Maqtu', 'مقطوع', 'other'),
@@ -133,6 +134,35 @@ def grade_ar(g):
         if re.search(pat, s, re.I):
             return [ar, cls]
     return [s, 'other']
+
+CM_RE = re.compile(r'هذا حديث ([^.،]{0,45})')
+CM_MAP = [('موضوع', 'موضوع', 'mawdu'), ('منكر', 'منكر', 'daif'), ('ضعيف', 'ضعيف', 'daif'),
+          ('حسن', 'حسن', 'hasan'), ('صحيح', 'صحيح', 'sahih')]
+def compiler_grade(txt):
+    m = CM_RE.search(re.sub(r'[\u0610-\u061a\u064b-\u065f\u0670\u06d6-\u06ed\u0640]', '', txt))
+    if not m: return None
+    seg = m.group(1)
+    has_h = 'حسن' in seg
+    has_s = 'صحيح' in seg
+    if 'موضوع' in seg: return ['موضوع', 'mawdu']
+    if 'منكر' in seg: return ['منكر', 'daif']
+    if 'ضعيف' in seg: return ['ضعيف', 'daif']
+    if has_h and has_s: return ['حسن صحيح', 'hasan']
+    if has_h: return ['حسن', 'hasan']
+    if has_s: return ['صحيح', 'sahih']
+    return None
+
+def fuzzy_grade(key, pre):
+    if not key: return None
+    cands = pre.get(key[:80]) or []
+    import difflib
+    for ck, num in cands:
+        if ck.startswith(key) or key.startswith(ck):
+            r = min(len(ck), len(key)) / max(len(ck), len(key))
+            if r >= 0.75: return num
+        if difflib.SequenceMatcher(None, key, ck).quick_ratio() > 0.97:
+            if difflib.SequenceMatcher(None, key, ck).ratio() >= 0.93: return num
+    return None
 
 def load_grades(slugs):
     import urllib.request
@@ -155,11 +185,15 @@ def load_grades(slugs):
                 rows.append([SCHOLAR.get(g.get('name', ''), g.get('name', '')), t[0], t[1]])
             if rows: gnum[h['hadithnumber']] = rows
         tmap = {}
+        pre = {}
         for h in fa:
             k = re.sub(r'\s+', '', h.get('text', '') or '')
             if k and h['hadithnumber'] in gnum:
                 tmap.setdefault(k, gnum[h['hadithnumber']])
+                pre.setdefault(k[:80], []).append((k, h['hadithnumber']))
         out[slug] = tmap
+        out['_pre_' + slug] = pre
+        out['_gn_' + slug] = gnum
         print(f'{slug}: {len(gnum)} graded numbers, {len(tmap)} distinct graded texts', flush=True)
     return out
 
@@ -180,6 +214,10 @@ def main(outdir):
     nref = {}; comp = {}
     total = 0
     G = load_grades([b[0] for b in BOOKS])
+    PRE = {sl: G.get('_pre_' + sl, {}) for sl, _, _ in BOOKS}
+    GN = {sl: G.get('_gn_' + sl, {}) for sl, _, _ in BOOKS}
+    def gnum_of(sl, num):
+        return GN.get(sl, {}).get(num)
     for bi, (slug, title, author) in enumerate(BOOKS):
         d = json.load(open(f'{SRC}/ab_{slug}.json', encoding='utf-8'))
         chapters = {c['id']: re.sub(r'^كتاب\s*', '', c['arabic']).strip() for c in d['chapters']}
@@ -191,7 +229,14 @@ def main(outdir):
             txt = re.sub(r'\s+', ' ', h['arabic']).strip()
             chain, matn = parse_isnad(txt)
             ns.append(h['idInBook']); cs.append(h['chapterId']); ts.append(txt)
-            rows = gmap.get(re.sub(r'\s+', '', txt))
+            key = re.sub(r'\s+', '', txt)
+            rows = gmap.get(key)
+            if not rows:
+                num = fuzzy_grade(key, PRE.get(slug, {}))
+                if num: rows = gnum_of(slug, num)
+            rows = list(rows) if rows else []
+            cg = compiler_grade(txt)
+            if cg: rows.append(['المصنف في نصه', cg[0], cg[1], 'c'])
             if rows: graded += 1
             gs.append(rows or None)
             ix.append(key_of(matn)[:200])
@@ -214,9 +259,20 @@ def main(outdir):
         cc = {}
         for c in cs: cc[c] = cc.get(c, 0) + 1
         chs = [{'id': cid, 'name': chapters.get(cid, 'باب'), 'n': cc[cid]} for cid in sorted(cc) if cc[cid]]
+        st = {'sahih': 0, 'hasan': 0, 'daif': 0, 'mawdu': 0, 'mixed': 0, 'none': 0}
+        for rows in gs:
+            if not rows:
+                st['none'] += 1; continue
+            cs = set(r[2] for r in rows)
+            if 'mawdu' in cs: st['mawdu'] += 1
+            elif 'daif' in cs and (('sahih' in cs) or ('hasan' in cs)): st['mixed'] += 1
+            elif 'daif' in cs: st['daif'] += 1
+            elif 'sahih' in cs: st['sahih'] += 1
+            elif 'hasan' in cs: st['hasan'] += 1
+            else: st['none'] += 1
         books_meta.append({'slug': slug, 'title': title, 'author': author, 'total': len(hs),
-                           'graded': graded, 'chapters': chs})
-        print(f'{slug}: graded {graded}/{len(hs)}', flush=True)
+                           'graded': graded, 'stats': st, 'chapters': chs})
+        print(f'{slug}: graded {graded}/{len(hs)} {st}', flush=True)
         total += len(hs)
         print(f'{slug}: {len(hs)} hadiths, {len(chs)} chapters', flush=True)
     narrs = []

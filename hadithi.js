@@ -321,7 +321,11 @@
 
     mount('<div class="hd-head"><div class="hd-ref"><a href="#books" style="color:var(--pearl3)">الكتب الستة</a><span>/</span><span>' + esc(b.title) + '</span></div>' +
       '<h1>' + esc(b.title) + '</h1><p class="lead" style="margin-top:8px">' + esc(b.author) + ' — ' + toAr(b.total) + ' حديثًا كاملًا' +
-        (b.graded ? '، منها ' + toAr(b.graded) + ' بحكم مذكور في المصدر.' : '. لا يحمل مصدر هذا الكتاب حكمًا على أحاديثه.') + '</p></div>' +
+        (b.graded ? '، منها ' + toAr(b.graded) + ' بحكم مذكور في المصدر.' : '. لا يحمل مصدر هذا الكتاب حكمًا على أحاديثه.') + '</p>' +
+        (b.stats ? '<p class="muted" style="font-size:13.5px;margin-top:8px">صحيح ' + toAr(b.stats.sahih) + ' · حسن ' + toAr(b.stats.hasan) +
+          ' · ضعيف ' + toAr(b.stats.daif) + ' · موضوع ' + toAr(b.stats.mawdu) + ' · مختلف فيه ' + toAr(b.stats.mixed) +
+          ' · بلا حكم في المصدر ' + toAr(b.stats.none) + '</p>' : '') +
+        ((b.slug === 'bukhari' || b.slug === 'muslim') ? '<div class="bnote"><b>ملاحظة على مستوى الكتاب:</b> هذا الكتاب كله من الأحاديث الصحيحة عند مصنفه، وقد اشترط فيه مؤلفه الصحة. أما الحكم على الحديث بعينه فمصدر النص لا يحمله، ولذلك يظهر في كل حديث هنا: غير مذكور في المصدر.</div>' : '') + '</div>' +
       '<div class="split"><aside class="side">' + side + '</aside><div id="hlist"><div class="empty"><b>جارٍ تحميل الأحاديث…</b><span class="muted">' + esc(b.title) + '</span></div></div></div>' +
       '<div style="text-align:center;margin-top:18px" id="morewrap"></div>');
 
@@ -342,7 +346,7 @@
     moreBtn();
   }
 
-  var HUKM_LBL = { sahih: 'صحيح', hasan: 'حسن', daif: 'ضعيف', other: 'حكم من المصدر' };
+  var HUKM_LBL = { sahih: 'صحيح', hasan: 'حسن', daif: 'ضعيف', mawdu: 'موضوع', other: 'حكم من المصدر' };
   function hukmHTML(g) {
     var head = '<div class="eyebrow">الحكم</div><h2 style="font-size:24px;margin:6px 0 14px">حكم الحديث</h2>';
     if (!g || !g.length) {
@@ -354,11 +358,13 @@
     g.forEach(function (r) { if (!seen[r[2]]) { seen[r[2]] = 1; cls.push(r[2]); } });
     var ok = cls.filter(function (x) { return x === 'sahih' || x === 'hasan'; });
     var lbl, tone;
-    if (cls.length === 1) { lbl = HUKM_LBL[cls[0]] || 'حكم من المصدر'; tone = cls[0]; }
+    if (cls.indexOf('mawdu') > -1) { lbl = 'موضوع'; tone = 'mawdu'; }
+    else if (cls.length === 1) { lbl = HUKM_LBL[cls[0]] || 'حكم من المصدر'; tone = cls[0]; }
     else if (ok.length === cls.length) { lbl = (cls.indexOf('sahih') > -1 && cls.indexOf('hasan') > -1) ? 'حسن صحيح' : (HUKM_LBL[cls[0]] || 'مقبول'); tone = 'sahih'; }
     else { lbl = 'مختلف فيه'; tone = 'mixed'; }
     var rows = g.map(function (r) {
-      return '<li><span class="gr-name">' + esc(r[0]) + '</span><span class="gr-val ' + r[2] + '">' + esc(r[1]) + '</span></li>';
+      var isc = r[3] === 'c';
+      return '<li' + (isc ? ' class="cm"' : '') + '><span class="gr-name">' + esc(r[0]) + (isc ? ' <span class="gr-tag">من كلام المصنف</span>' : '') + '</span><span class="gr-val ' + r[2] + '">' + esc(r[1]) + '</span></li>';
     }).join('');
     return '<section class="sect">' + head +
       '<div class="hukm-row"><span class="hukm-badge ' + tone + '">' + esc(lbl) + '</span>' +
