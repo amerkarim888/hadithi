@@ -142,10 +142,18 @@
   }
 
   /* ---------- chain renderers ---------- */
-  function isnaHTML(ch) {
+  var NUM = null, NUMLOAD = null;
+  function loadNum() {
+    if (NUM) return Promise.resolve(NUM);
+    if (!NUMLOAD) NUMLOAD = getJSON('narr-num.json').then(function (d) { NUM = d; return d; }).catch(function () { NUM = {}; return NUM; });
+    return NUMLOAD;
+  }
+  function isnaHTML(ch, nums) {
     if (!ch || !ch.length) return '<span class="muted" style="font-size:13px">لم يُستخرج السند لهذا النص تلقائيًا — النص كامل في الأصل.</span>';
     var parts = ch.map(function (n) {
-      return '<a class="n" href="#narrator/' + encodeURIComponent(n) + '">' + esc(n) + '</a>';
+      var no = nums ? nums[n] : 0;
+      return '<a class="n" href="#narrator/' + encodeURIComponent(n) + '">' + esc(n) +
+        (no ? '<span class="nn">' + toAr(no) + '</span>' : '') + '</a>';
     });
     parts.push('<span class="n pp">النبي ﷺ</span>');
     return parts.join('<span class="arw">عن</span>');
@@ -357,6 +365,7 @@
     var i = idxOfN(slug, n);
     if (i < 0) return fail('الحديث غير موجود');
     var h = await hadithAt(slug, i), is = isnad(h.t);
+    var NUMS = await loadNum();
     var c = b.chapters.filter(function (x) { return x.id === h.c; })[0];
     var prev = i > 0 ? await hadithAt(slug, i - 1) : null;
     var next = i < b.total - 1 ? await hadithAt(slug, i + 1) : null;
@@ -375,7 +384,8 @@
       '</div>' +
       hukmHTML(h.g) +
       '<section class="sect"><div class="eyebrow">السند</div><h2 style="font-size:24px;margin:6px 0 14px">من نقله إلى الكتاب</h2>' +
-        '<div class="isnad-row">' + isnaHTML(is.ch) + '</div></section>' +
+        '<div class="isnad-row">' + isnaHTML(is.ch, NUMS) + '</div>' +
+        '<p class="muted" style="font-size:13px;margin:14px 0 0">الرقم تحت كل اسم هو رقمه في سجل الرواة بالموقع (سجل من ' + toAr(2960) + ' راويًا ظهروا في الأسانيد).</p></section>' +
       '<div class="actions">' +
         '<button class="btn primary sm" id="bm">' + (saved ? '★ محفوظ' : '☆ احفظ الحديث') + '</button>' +
         '<button class="btn ghost sm" id="cp">نسخ الرابط</button>' +
@@ -463,7 +473,7 @@
     try { list = NARR || (NARR = await getJSON('narrators-full.json')); } catch (e) { return fail(e.message); }
     var q0 = q ? decodeURIComponent(q) : '';
     mount('<div class="eyebrow">الرواة</div><h1>الرواة في الأسانيد</h1>' +
-      '<p class="lead">' + toAr(list.length) + ' راويًا ظهروا في أسانيد هذه المختارات. كل اسم هنا مأخوذ من نص السند، وله صفحة تجمع من روى عنهم ومن روى عنه.</p>' +
+      '<p class="lead">' + toAr(list.length) + ' راويًا ظهروا في أسانيد الكتب الستة، ولكل راوٍ رقم في السجل. كل اسم هنا مأخوذ من نص السند، وله صفحة تجمع من روى عنهم ومن روى عنه.</p>' +
       '<div class="toolbar"><div class="field"><span class="muted">' + ico('check') + '</span><input id="nq" placeholder="ابحث باسم الراوي" value="' + esc(q0) + '"></div></div>' +
       '<div id="nres"></div>');
     var input = document.getElementById('nq');
@@ -471,8 +481,170 @@
       var t = norm(input.value);
       var f = list.filter(function (n) { return !t || norm(n.name).indexOf(t) > -1; }).slice(0, 60);
       document.getElementById('nres').innerHTML = f.length ? '<div class="grid g3">' + f.map(function (n) {
-        return '<a class="card ncard" href="#narrator/' + encodeURIComponent(n.name) + '"><div class="nm">' + esc(n.name) + '</div>' +
-          '<div class="ct">' + toAr(n.count) + ' حديثًا في المختارات</div></a>';
+        return '<a class="card ncard" href="#narrator/' + encodeURIComponent(n.name) + '"><div class="nm"><span class="nnum">' + toAr(n.num) + '</span>' + esc(n.name) + '</div>' +
+          '<div class="ct">' + toAr(n.count) + ' موضعًا في الأسانيد' + (n.comp ? ' · ' + toAr(n.comp) + ' منها عن النبي ﷺ مباشرة' : '') + '</div></a>';
+      }).join('') + '</div>' : '<div class="empty"><b>لا نتيجة</b></div>';
+    }
+    input.addEventListener('input', draw);
+    draw();
+  }
+
+  var REFS = {};
+  async function narrRefs(num) {
+    var k = Math.floor((num - 1) / 200) + 1;
+    var d = REFS[k] || (REFS[k] = await getJSON('narr-refs-' + k + '.json'));
+    var p = d.num.indexOf(num);
+    return p < 0 ? [] : d.refs[p];
+  }
+  function chapName(b, idx) {
+    var cm = b.chapmap || [];
+    for (var i = 0; i < cm.length; i++) { if (idx >= cm[i][1] && idx < cm[i][2]) { var c = (b.chapters || []).filter(function (x) { return x.id === cm[i][0]; })[0]; return c ? c.name : 'باب'; } }
+    return 'باب';
+  }
+  async function fillNarrator(n) {
+    var el = document.getElementById('nlist');
+    if (!el) return;
+    var refs, m;
+    try { refs = await narrRefs(n.num); m = await meta(); } catch (e) { el.innerHTML = '<div class="note">تعذّر تحميل أحاديثه.</div>'; return; }
+    if (!refs.length) { el.innerHTML = '<div class="note">لا موضع له في الأسانيد.</div>'; return; }
+    var by = {};
+    refs.forEach(function (r) { (by[r[0]] = by[r[0]] || []).push(r[1]); });
+    var order = Object.keys(by).map(Number).sort(function (a, b) { return by[b].length - by[a].length; });
+    var SHOW = 60;
+    var html = order.map(function (bi) {
+      var b = m.books[bi], idxs = by[bi];
+      var nl = (b.nlist || '').split(',');
+      var rows = idxs.map(function (i) {
+        var num = parseInt(nl[i], 10);
+        return '<a class="nref" href="#hadith/' + idOf(b.slug, num) + '"><span class="rn">' + toAr(num) + '</span><span class="rc">' + esc(chapName(b, i)) + '</span></a>';
+      });
+      return '<div class="nbook"><div class="nbook-h"><a href="#book/' + b.slug + '">' + esc(b.title) + '</a>' +
+        '<span class="tag">' + toAr(idxs.length) + ' حديثًا</span></div>' +
+        '<div class="nrefs" data-more="' + rows.slice(SHOW).join('') + '">' + rows.slice(0, SHOW).join('') + '</div>' +
+        (rows.length > SHOW ? '<button class="btn ghost sm more-n" data-cnt="' + rows.length + '">المزيد (' + toAr(rows.length - SHOW) + ')</button>' : '') +
+        '</div>';
+    }).join('');
+    el.innerHTML = html;
+    Array.prototype.forEach.call(document.querySelectorAll('.more-n'), function (btn) {
+      btn.addEventListener('click', function () {
+        var box = btn.previousElementSibling;
+        box.insertAdjacentHTML('beforeend', box.getAttribute('data-more') || '');
+        box.setAttribute('data-more', '');
+        btn.remove();
+      });
+    });
+  }
+  async function narrator(name) {
+    loading();
+    var list, n;
+    try { list = NARR || (NARR = await getJSON('narrators-full.json')); } catch (e) { return fail(e.message); }
+    var nm = decodeURIComponent(name);
+    n = list.filter(function (x) { return x.name === nm; })[0];
+    if (!n) return fail('الراوي غير موجود');
+    var rel = function (arr) {
+      return arr.length ? '<div class="rel">' + arr.map(function (p) {
+        var no = (NUM && NUM[p[0]]) ? ' <span class="nnum sm">' + toAr(NUM[p[0]]) + '</span>' : '';
+        return '<a href="#narrator/' + encodeURIComponent(p[0]) + '">' + esc(p[0]) + no + ' <span style="color:var(--pearl3)">' + toAr(p[1]) + '</span></a>';
+      }).join('') + '</div>' : '<span class="muted">لم يظهر في هذه الأسانيد</span>';
+    };
+    try { await loadNum(); } catch (e) { }
+    mount('<div class="hd-head"><div class="hd-ref"><a href="#narrators" style="color:var(--pearl3)">الرواة</a><span>/</span><span>' + esc(n.name) + '</span></div>' +
+        '<h1 style="font-family:var(--serif)">' + esc(n.name) + '</h1>' +
+        '<div class="hd-ref" style="margin-top:10px"><span class="tag em">رقمه في السجل ' + toAr(n.num) + '</span><span class="tag">' + toAr(n.count) + ' موضعًا في الأسانيد</span>' +
+        (n.comp ? '<span class="tag bu">' + toAr(n.comp) + ' رواية عن النبي ﷺ مباشرة</span>' : '') + '</div></div>' +
+      '<div class="grid g2">' +
+        '<div class="card"><div class="k">يروي عنهم</div><h3 style="font-size:17px;margin:6px 0 12px">من فوقه في السند</h3>' + rel(n.up || []) + '</div>' +
+        '<div class="card"><div class="k">يروي عنه</div><h3 style="font-size:17px;margin:6px 0 12px">من تحته في السند</h3>' + rel(n.down || []) + '</div>' +
+      '</div>' +
+      '<section class="sect"><div class="eyebrow">أحاديثه</div><h2 style="font-size:24px;margin:6px 0 14px">كل حديث رواه في الكتب الستة</h2>' +
+        '<div id="nlist"><div class="empty"><b>نحمّل أحاديثه…</b><span class="muted">من فهرس الرواة</span></div></div></section>' +
+      '<div class="actions" style="margin-top:22px"><a class="btn ghost sm" href="#check/' + encodeURIComponent(n.name) + '">ابحث باسمه في نصوص الأحاديث</a><a class="btn ghost sm" href="#narrators">كل الرواة</a></div>' +
+      '<div class="note" style="margin-top:22px">هذه الصفحة مبنية على مواضع الاسم في الأسانيد داخل الكتب الستة، لا على ترجمة كاملة للراوي؛ فالأسماء قد تتشابه، والحكم على الراوي له كتبه.</div>');
+    fillNarrator(n);
+  }
+  function copy(text, msg) {
+    if (navigator.clipboard) navigator.clipboard.writeText(text).then(function () { toast(msg); }, function () { toast('تعذّر النسخ'); });
+    else toast('النسخ غير متاح');
+  }
+
+  async function check(q) {
+    var q0 = q ? decodeURIComponent(q) : '';
+    mount('<div class="eyebrow">الأحاديث</div><h1>تحقّق من حديث</h1>' +
+      '<p class="lead">الصق نصًّا سمعته أو قرأته، ونبحث عنه في ' + 'الكتب الستة' + ' بالمختارات المرقمنة. النتيجة تعني: وُجد نصٌّ مطابق أو قريب، أو لم يُوجد.</p>' +
+      '<div class="toolbar"><div class="field"><span class="muted">' + ico('check') + '</span><textarea id="q" rows="3" placeholder="مثال: إنما الأعمال بالنيات">' + esc(q0) + '</textarea></div></div>' +
+      '<div class="actions" style="margin-top:0"><button class="btn primary" id="go">ابحث في الكتب</button><button class="btn ghost" id="clr">مسح</button></div>' +
+      '<div id="res" style="margin-top:26px"></div>');
+    var ta = document.getElementById('q');
+    var run = function () { doCheck(ta.value); };
+    document.getElementById('go').addEventListener('click', run);
+    document.getElementById('clr').addEventListener('click', function () { ta.value = ''; document.getElementById('res').innerHTML = ''; ta.focus(); });
+    ta.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); run(); } });
+    if (q0) run();
+  }
+  var IX = null, IXLOAD = null;
+  function loadIx(onp) {
+    if (IX) return Promise.resolve(IX);
+    if (IXLOAD) return IXLOAD;
+    IXLOAD = meta().then(function (m) {
+      var done = 0;
+      return Promise.all(m.books.map(function (b) {
+        return getJSON(b.slug + '-ix.json').then(function (d) {
+          done++; if (onp) onp(done, m.books.length);
+          return { slug: b.slug, title: b.title, n: d.n, c: d.c, s: d.s };
+        });
+      })).then(function (res) { IX = res; return res; });
+    });
+    return IXLOAD;
+  }
+  async function doCheck(text) {
+    var res = document.getElementById('res');
+    var nq = norm(text);
+    if (nq.length < 4) { res.innerHTML = '<div class="note">اكتب أربع كلمات أو أكثر لنبحث بجدوى.</div>'; return; }
+    res.innerHTML = '<div class="empty"><b>نبحث…</b><span class="muted">نحمّل فهرس الكتب الستة أول مرة فقط</span></div>';
+    var books;
+    try {
+      books = await loadIx(function (d, t) { var el = document.getElementById('res'); if (el) el.innerHTML = '<div class="empty"><b>نبحث…</b><span class="muted">' + toAr(d) + ' من ' + toAr(t) + ' كتب</span></div>'; });
+    } catch (e) { return res.innerHTML = '<div class="note">تعذّر تحميل الفهرس.</div>'; }
+    var words = nq.split(' ').filter(function (w) { return w.length > 2; });
+    var hits = [];
+    for (var bi = 0; bi < books.length; bi++) {
+      var bk = books[bi], arr = bk.s;
+      for (var i = 0; i < arr.length; i++) {
+        var st = arr[i], ok = true, sc = 0;
+        for (var j = 0; j < words.length; j++) { if (st.indexOf(words[j]) > -1) sc++; else { ok = false; break; } }
+        if (ok && sc) hits.push({ b: bk, n: bk.n[i], s: st, sc: sc });
+      }
+    }
+    hits.sort(function (a, b) { return b.sc - a.sc || a.s.length - b.s.length; });
+    var top = hits.slice(0, 30);
+    if (!top.length) {
+      res.innerHTML = '<div class="empty"><b>لم نجد هذا النص في الكتب الستة</b><span class="muted">جرّب كلمات أقل أو صياغة أقرب. وعدم الوجود هنا لا يعني الحكم على الحديث.</span></div>';
+      return;
+    }
+    res.innerHTML = '<div class="hd-ref" style="margin-bottom:14px"><span class="tag em">' + toAr(hits.length) + ' نتيجة</span><span>الأقرب أولًا</span></div>' +
+      top.map(function (x) {
+        return '<a class="hrow" href="#hadith/' + idOf(x.b.slug, x.n) + '"><div class="top"><span>' + esc(x.b.title) + '</span><span>حديث ' + toAr(x.n) + '</span></div>' +
+          '<div class="matn" style="font-family:var(--ui);font-size:14.5px;line-height:1.9;color:var(--pearl2)">' + esc(x.s.slice(0, 220)) + '…</div></a>';
+      }).join('');
+  }
+
+  var NARR = null;
+  async function narrators(q) {
+    loading();
+    var list;
+    try { list = NARR || (NARR = await getJSON('narrators-full.json')); } catch (e) { return fail(e.message); }
+    var q0 = q ? decodeURIComponent(q) : '';
+    mount('<div class="eyebrow">الرواة</div><h1>الرواة في الأسانيد</h1>' +
+      '<p class="lead">' + toAr(list.length) + ' راويًا ظهروا في أسانيد الكتب الستة، ولكل راوٍ رقم في السجل. كل اسم هنا مأخوذ من نص السند، وله صفحة تجمع من روى عنهم ومن روى عنه.</p>' +
+      '<div class="toolbar"><div class="field"><span class="muted">' + ico('check') + '</span><input id="nq" placeholder="ابحث باسم الراوي" value="' + esc(q0) + '"></div></div>' +
+      '<div id="nres"></div>');
+    var input = document.getElementById('nq');
+    function draw() {
+      var t = norm(input.value);
+      var f = list.filter(function (n) { return !t || norm(n.name).indexOf(t) > -1; }).slice(0, 60);
+      document.getElementById('nres').innerHTML = f.length ? '<div class="grid g3">' + f.map(function (n) {
+        return '<a class="card ncard" href="#narrator/' + encodeURIComponent(n.name) + '"><div class="nm"><span class="nnum">' + toAr(n.num) + '</span>' + esc(n.name) + '</div>' +
+          '<div class="ct">' + toAr(n.count) + ' موضعًا في الأسانيد' + (n.comp ? ' · ' + toAr(n.comp) + ' منها عن النبي ﷺ مباشرة' : '') + '</div></a>';
       }).join('') + '</div>' : '<div class="empty"><b>لا نتيجة</b></div>';
     }
     input.addEventListener('input', draw);

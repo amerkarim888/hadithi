@@ -29,6 +29,19 @@
 .gr-name{font-size:13.5px;color:#CFC8BC}
 .gr-val{font-size:14px;font-weight:700}
 .gr-val.sahih{color:#7FE0AE}.gr-val.hasan{color:#EBC97E}.gr-val.daif{color:#F0A0A0}.gr-val.other{color:#CFCFDC}
+.isnad-row .n{display:inline-flex;flex-direction:column;align-items:center;gap:3px;text-align:center}
+.isnad-row .nn{font-size:11px;font-weight:700;color:var(--pearl3);letter-spacing:.02em;opacity:.85}
+.nnum{display:inline-grid;place-items:center;min-width:24px;height:24px;padding:0 6px;margin-inline-end:8px;border-radius:8px;background:rgba(176,48,74,.16);border:1px solid rgba(176,48,74,.38);color:#E7B9C4;font-size:12px;font-weight:700;font-family:var(--ui)}
+.nnum.sm{min-width:20px;height:20px;font-size:11px;margin-inline-end:5px}
+.nbook{margin-top:22px;border:1px solid rgba(243,237,226,.1);border-radius:14px;padding:14px 16px;background:rgba(243,237,226,.02)}
+.nbook-h{display:flex;align-items:center;gap:12px;justify-content:space-between;margin-bottom:12px}
+.nbook-h a{font-weight:700;font-size:16px}
+.nrefs{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px}
+.nref{display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:10px;border:1px solid rgba(243,237,226,.08);background:rgba(243,237,226,.03);font-size:13px}
+.nref .rn{font-weight:700;color:#E7B9C4;min-width:38px}
+.nref .rc{color:var(--pearl2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.more-n{margin-top:12px}
+
 
 </style>
 </head>
@@ -85,6 +98,6 @@
 
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-<script src="hadithi.js?v=3"></script>
+<script src="hadithi.js?v=4"></script>
 </body>
 </html>

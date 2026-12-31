@@ -177,9 +177,10 @@ def main(outdir):
     os.makedirs(outdir, exist_ok=True)
     fetch()
     books_meta = []; narr = {}; links = {}; disp = {}
+    nref = {}; comp = {}
     total = 0
     G = load_grades([b[0] for b in BOOKS])
-    for slug, title, author in BOOKS:
+    for bi, (slug, title, author) in enumerate(BOOKS):
         d = json.load(open(f'{SRC}/ab_{slug}.json', encoding='utf-8'))
         chapters = {c['id']: re.sub(r'^كتاب\s*', '', c['arabic']).strip() for c in d['chapters']}
         hs = d['hadiths']
@@ -198,6 +199,8 @@ def main(outdir):
                 k = key_of(nm)
                 if k in GENERIC or len(k) < 3: continue
                 narr[k] = narr.get(k, 0) + 1
+                nref.setdefault(k, []).append([bi, len(ns) - 1])
+                if j == len(chain) - 1: comp[k] = comp.get(k, 0) + 1
                 disp.setdefault(k, nm)
                 Lk = links.setdefault(k, {'up': {}, 'down': {}})
                 if j + 1 < len(chain):
@@ -217,16 +220,29 @@ def main(outdir):
         total += len(hs)
         print(f'{slug}: {len(hs)} hadiths, {len(chs)} chapters', flush=True)
     narrs = []
-    for k, cnt in sorted(narr.items(), key=lambda kv: -kv[1]):
+    for k, cnt in sorted(narr.items(), key=lambda kv: (-kv[1], kv[0])):
         if cnt < 5: continue
         Lk = links.get(k, {'up': {}, 'down': {}})
-        narrs.append({'name': disp.get(k, k), 'count': cnt,
+        narrs.append({'key': k, 'name': disp.get(k, k), 'count': cnt, 'comp': comp.get(k, 0),
                       'up': [[disp.get(u, u), c] for u, c in sorted(Lk['up'].items(), key=lambda kv: -kv[1])[:6]],
                       'down': [[disp.get(u, u), c] for u, c in sorted(Lk['down'].items(), key=lambda kv: -kv[1])[:6]]})
+    for i, n in enumerate(narrs):
+        n['num'] = i + 1
     json.dump({'books': books_meta, 'totalHadith': total, 'totalNarrators': len(narrs),
                'totalGraded': sum(b.get('graded', 0) for b in books_meta)},
               open(f'{outdir}/catalog.json', 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
     json.dump(narrs, open(f'{outdir}/narrators-full.json', 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
+    json.dump({n['name']: n['num'] for n in narrs},
+              open(f'{outdir}/narr-num.json', 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
+    CHN = 200
+    for k0 in range(0, len(narrs), CHN):
+        part = {'num': [], 'refs': []}
+        for n in narrs[k0:k0 + CHN]:
+            part['num'].append(n['num'])
+            part['refs'].append(nref.get(n['key'], []))
+        json.dump(part, open(f'{outdir}/narr-refs-{k0 // CHN + 1}.json', 'w', encoding='utf-8'),
+                  ensure_ascii=False, separators=(',', ':'))
+    print('narr chunks', (len(narrs) + CHN - 1) // CHN, 'refs total', sum(len(v) for v in nref.values()), flush=True)
     print('TOTAL', total, 'narrators', len(narrs), flush=True)
 
 
