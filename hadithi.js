@@ -142,11 +142,19 @@
   }
 
   /* ---------- chain renderers ---------- */
-  var NUM = null, NUMLOAD = null;
-  function loadNum() {
-    if (NUM) return Promise.resolve(NUM);
-    if (!NUMLOAD) NUMLOAD = getJSON('narr-num.json').then(function (d) { NUM = d; return d; }).catch(function () { NUM = {}; return NUM; });
-    return NUMLOAD;
+  var NUM = {}, NUMSH = {};
+  function shardOf(name) { var h = 0; for (var i = 0; i < name.length; i++) h += name.charCodeAt(i); return h % 16; }
+  function loadNums(names) {
+    var need = {}, i;
+    for (i = 0; i < names.length; i++) { var sh = shardOf(names[i]); if (!NUMSH[sh]) need[sh] = 1; }
+    var keys = Object.keys(need);
+    if (!keys.length) return Promise.resolve(NUM);
+    return Promise.all(keys.map(function (k) {
+      return getJSON('narr-num-' + k + '.json').then(function (d) {
+        NUMSH[k] = d;
+        for (var n in d) NUM[n] = d[n];
+      });
+    })).then(function () { return NUM; }).catch(function () { return NUM; });
   }
   function isnaHTML(ch, nums) {
     if (!ch || !ch.length) return '<span class="muted" style="font-size:13px">لم يُستخرج السند لهذا النص تلقائيًا — النص كامل في الأصل.</span>';
@@ -368,7 +376,7 @@
     var i = idxOfN(slug, n);
     if (i < 0) return fail('الحديث غير موجود');
     var h = await hadithAt(slug, i), is = isnad(h.t);
-    var NUMS = await loadNum();
+    var NUMS = await loadNums(is.ch);
     var c = b.chapters.filter(function (x) { return x.id === h.c; })[0];
     var prev = i > 0 ? await hadithAt(slug, i - 1) : null;
     var next = i < b.total - 1 ? await hadithAt(slug, i + 1) : null;
@@ -388,7 +396,7 @@
       hukmHTML(h.g) +
       '<section class="sect"><div class="eyebrow">السند</div><h2 style="font-size:24px;margin:6px 0 14px">من نقله إلى الكتاب</h2>' +
         '<div class="isnad-row">' + isnaHTML(is.ch, NUMS) + '</div>' +
-        '<p class="muted" style="font-size:13px;margin:14px 0 0">الرقم تحت كل اسم هو رقمه في سجل الرواة بالموقع (سجل من ' + toAr(2960) + ' راويًا ظهروا في الأسانيد).</p></section>' +
+        '<p class="muted" style="font-size:13px;margin:14px 0 0">الرقم تحت كل اسم هو رقمه في سجل الرواة بالموقع (سجل من ' + toAr(m.totalNarrators || 0) + ' راويًا ظهروا في الأسانيد).</p></section>' +
       '<div class="actions">' +
         '<button class="btn primary sm" id="bm">' + (saved ? '★ محفوظ' : '☆ احفظ الحديث') + '</button>' +
         '<button class="btn ghost sm" id="cp">نسخ الرابط</button>' +
@@ -473,7 +481,7 @@
   async function narrators(q) {
     loading();
     var list;
-    try { list = NARR || (NARR = await getJSON('narrators-full.json')); } catch (e) { return fail(e.message); }
+    try { list = NARR || (NARR = await getJSON('narr-list.json')); } catch (e) { return fail(e.message); }
     var q0 = q ? decodeURIComponent(q) : '';
     mount('<div class="eyebrow">الرواة</div><h1>الرواة في الأسانيد</h1>' +
       '<p class="lead">' + toAr(list.length) + ' راويًا ظهروا في أسانيد الكتب الستة، ولكل راوٍ رقم في السجل. كل اسم هنا مأخوذ من نص السند، وله صفحة تجمع من روى عنهم ومن روى عنه.</p>' +
@@ -482,10 +490,10 @@
     var input = document.getElementById('nq');
     function draw() {
       var t = norm(input.value);
-      var f = list.filter(function (n) { return !t || norm(n.name).indexOf(t) > -1; }).slice(0, 60);
+      var f = list.filter(function (n) { return !t || norm(n[1]).indexOf(t) > -1; }).slice(0, 60);
       document.getElementById('nres').innerHTML = f.length ? '<div class="grid g3">' + f.map(function (n) {
-        return '<a class="card ncard" href="#narrator/' + encodeURIComponent(n.name) + '"><div class="nm"><span class="nnum">' + toAr(n.num) + '</span>' + esc(n.name) + '</div>' +
-          '<div class="ct">' + toAr(n.count) + ' موضعًا في الأسانيد' + (n.comp ? ' · ' + toAr(n.comp) + ' منها عن النبي ﷺ مباشرة' : '') + '</div></a>';
+        return '<a class="card ncard" href="#narrator/' + encodeURIComponent(n[1]) + '"><div class="nm"><span class="nnum">' + toAr(n[0]) + '</span>' + esc(n[1]) + '</div>' +
+          '<div class="ct">' + toAr(n[2]) + ' موضعًا في الأسانيد' + (n[3] ? ' · ' + toAr(n[3]) + ' عن النبي ﷺ مباشرة' : '') + '</div></a>';
       }).join('') + '</div>' : '<div class="empty"><b>لا نتيجة</b></div>';
     }
     input.addEventListener('input', draw);
@@ -539,18 +547,25 @@
   }
   async function narrator(name) {
     loading();
-    var list, n;
-    try { list = NARR || (NARR = await getJSON('narrators-full.json')); } catch (e) { return fail(e.message); }
-    var nm = decodeURIComponent(name);
-    n = list.filter(function (x) { return x.name === nm; })[0];
-    if (!n) return fail('الراوي غير موجود');
+    var nm = decodeURIComponent(name), n;
+    var nums;
+    try { nums = await loadNums([nm]); } catch (e) { return fail('تعذّر تحميل السجل'); }
+    var num = nums[nm];
+    if (!num) return fail('الراوي غير موجود');
+    var k = Math.floor((num - 1) / 200) + 1;
+    var d;
+    try { d = REFS[k] || (REFS[k] = await getJSON('narr-refs-' + k + '.json')); } catch (e) { return fail('تعذّر تحميل السجل'); }
+    var p = d.num.indexOf(num);
+    if (p < 0) return fail('الراوي غير موجود');
+    var row = d.rows[p];
+    n = { num: num, name: row[0], count: row[1], comp: row[2], up: row[3], down: row[4] };
+    await loadNums((n.up || []).map(function (x) { return x[0]; }).concat((n.down || []).map(function (x) { return x[0]; })));
     var rel = function (arr) {
       return arr.length ? '<div class="rel">' + arr.map(function (p) {
         var no = (NUM && NUM[p[0]]) ? ' <span class="nnum sm">' + toAr(NUM[p[0]]) + '</span>' : '';
         return '<a href="#narrator/' + encodeURIComponent(p[0]) + '">' + esc(p[0]) + no + ' <span style="color:var(--pearl3)">' + toAr(p[1]) + '</span></a>';
       }).join('') + '</div>' : '<span class="muted">لم يظهر في هذه الأسانيد</span>';
     };
-    try { await loadNum(); } catch (e) { }
     mount('<div class="hd-head"><div class="hd-ref"><a href="#narrators" style="color:var(--pearl3)">الرواة</a><span>/</span><span>' + esc(n.name) + '</span></div>' +
         '<h1 style="font-family:var(--serif)">' + esc(n.name) + '</h1>' +
         '<div class="hd-ref" style="margin-top:10px"><span class="tag em">رقمه في السجل ' + toAr(n.num) + '</span><span class="tag">' + toAr(n.count) + ' موضعًا في الأسانيد</span>' +

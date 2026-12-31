@@ -221,7 +221,6 @@ def main(outdir):
         print(f'{slug}: {len(hs)} hadiths, {len(chs)} chapters', flush=True)
     narrs = []
     for k, cnt in sorted(narr.items(), key=lambda kv: (-kv[1], kv[0])):
-        if cnt < 5: continue
         Lk = links.get(k, {'up': {}, 'down': {}})
         narrs.append({'key': k, 'name': disp.get(k, k), 'count': cnt, 'comp': comp.get(k, 0),
                       'up': [[disp.get(u, u), c] for u, c in sorted(Lk['up'].items(), key=lambda kv: -kv[1])[:6]],
@@ -231,18 +230,28 @@ def main(outdir):
     json.dump({'books': books_meta, 'totalHadith': total, 'totalNarrators': len(narrs),
                'totalGraded': sum(b.get('graded', 0) for b in books_meta)},
               open(f'{outdir}/catalog.json', 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
-    json.dump(narrs, open(f'{outdir}/narrators-full.json', 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
-    json.dump({n['name']: n['num'] for n in narrs},
-              open(f'{outdir}/narr-num.json', 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
+    # light index for the narrators page: [num, name, count, comp]
+    json.dump([[n['num'], n['name'], n['count'], n['comp']] for n in narrs],
+              open(f'{outdir}/narr-list.json', 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
+    # name -> number shards (16), so a hadith page loads only what its chain needs
+    def shard(name):
+        return sum(ord(c) for c in name) % 16
+    shards = [{} for _ in range(16)]
+    for n in narrs:
+        shards[shard(n['name'])][n['name']] = n['num']
+    for i, sh in enumerate(shards):
+        json.dump(sh, open(f'{outdir}/narr-num-{i}.json', 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
     CHN = 200
     for k0 in range(0, len(narrs), CHN):
-        part = {'num': [], 'refs': []}
+        part = {'num': [], 'refs': [], 'rows': []}
         for n in narrs[k0:k0 + CHN]:
             part['num'].append(n['num'])
             part['refs'].append(nref.get(n['key'], []))
+            part['rows'].append([n['name'], n['count'], n['comp'], n['up'], n['down']])
         json.dump(part, open(f'{outdir}/narr-refs-{k0 // CHN + 1}.json', 'w', encoding='utf-8'),
                   ensure_ascii=False, separators=(',', ':'))
-    print('narr chunks', (len(narrs) + CHN - 1) // CHN, 'refs total', sum(len(v) for v in nref.values()), flush=True)
+    print('narr chunks', (len(narrs) + CHN - 1) // CHN, 'narrators', len(narrs),
+          'refs total', sum(len(v) for v in nref.values()), flush=True)
     print('TOTAL', total, 'narrators', len(narrs), flush=True)
 
 
