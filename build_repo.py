@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-import json, re, os, sys
+import json, re, os, sys, glob
 
 SRC = '/tmp'
 BASE = 'https://raw.githubusercontent.com/AhmedBaset/hadith-json/main/db/by_book/'
@@ -36,12 +36,11 @@ BOOKS = [
     ('daifjami', 'ضعيف الجامع الصغير وزيادته', 'الإمام محمد ناصر الدين الألباني'),
     ('sahihnasai','صحيح سنن النسائي', 'الإمام محمد ناصر الدين الألباني'),
     ('sahihbukhari','مختصر صحيح البخاري', 'الإمام محمد ناصر الدين الألباني'),
-    ('sahihab','صحيح الأدب المفرد', 'الإمام محمد ناصر الدين الألباني'),
     ('sahihahadith','صحيح الترغيب والترهيب', 'الإمام محمد ناصر الدين الألباني'),
 ]
-HDITH_GRADES = {'sahihab', 'sahihjami', 'daifjami', 'hibban', 'sahihahadith'}
+HDITH_GRADES = {'sahihjami', 'daifjami', 'hibban', 'sahihahadith'}
 HDITH = {'ahmad': 8, 'hibban': 10, 'mustadrak': 24, 'sahihjami': 2449, 'daifjami': 2109,
-         'sahihnasai': 2064, 'sahihbukhari': 3257, 'sahihab': 2079, 'sahihahadith': 2016}
+         'sahihnasai': 2064, 'sahihbukhari': 3257, 'sahihahadith': 2016}
 DIAC = set(range(0x064B, 0x0660)) | {0x0670, 0x0653, 0x0654, 0x0655, 0x0640}
 for r in [(0x06D6, 0x06ED), (0x08D3, 0x08FF)]:
     DIAC |= set(range(r[0], r[1] + 1))
@@ -245,6 +244,16 @@ def fetch(outdir='.'):
             continue
         if slug in HDITH and os.path.exists(f'{outdir}/{slug}-1.json'):
             print('have chunks already, not fetching', slug, flush=True)
+            continue
+        here0 = os.path.dirname(os.path.abspath(__file__))
+        parts = sorted(glob.glob(os.path.join(here0, 'pack', slug + '-*.txt'))) + \
+                sorted(glob.glob(os.path.join(here0, slug + '-*.txt')))
+        if slug in HDITH and parts:
+            import base64 as _b64, gzip as _gz
+            blob = ''.join(open(f, encoding='utf-8').read() for f in parts)
+            data = json.loads(_gz.decompress(_b64.b64decode(blob)).decode('utf-8'))
+            json.dump(data, open(p, 'w', encoding='utf-8'), ensure_ascii=False)
+            print('unpacked', slug, len(data['hadiths']), 'hadiths from pack', flush=True)
             continue
         print('download', slug, flush=True)
         if slug in HDITH:
