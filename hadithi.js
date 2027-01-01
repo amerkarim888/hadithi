@@ -40,10 +40,8 @@
   function chunkOf(i) { return Math.floor(i / CH); }
   function idxOfN(slug, n) {
     var b = bookMeta(slug); if (!b || !b.nlist) return -1;
-    var arr = b.nlist.split(','), lo = 0, hi = arr.length - 1;
-    while (lo <= hi) { var mid = (lo + hi) >> 1, v = +arr[mid];
-      if (v === n) return mid; if (v < n) lo = mid + 1; else hi = mid - 1; }
-    return -1;
+    if (!b._nmap) { var arr = b.nlist.split(','), m = {}; for (var i = 0; i < arr.length; i++) m[+arr[i]] = i; b._nmap = m; }
+    var v = b._nmap[n]; return v === undefined ? -1 : v;
   }
   async function hadithAt(slug, i) {
     var d = await chunk(slug, chunkOf(i)), o = i % CH;
@@ -57,7 +55,7 @@
       .replace(/[\u061F\u060C\u061B:؛.,،\-–—()\[\]{}"«»\u201c\u201d]/g, ' ')
       .replace(/\s+/g, ' ').trim();
   }
-  var PRE = { bukhari: 'bu', muslim: 'mu', abudawud: 'ab', tirmidhi: 'ti', nasai: 'na', ibnmajah: 'ib', malik: 'ma', darimi: 'da', nawawi: 'nw', riyad: 'ri', bulugh: 'bl', adab: 'ad', shamail: 'sh', mishkat: 'mk', qudsi: 'qd', ahmad: 'hm', hibban: 'hb', mustadrak: 'md', sahihjami: 'sj', daifjami: 'dj', sahihnasai: 'pn', sahihbukhari: 'mb', sahihab: 'sa', sahihahadith: 'st', daifahadith: 'dh', sahihmawd: 'sm', daiftirmidhi: 'tm', daifabudawud: 'dw', daifnasai: 'dn', daifmawd: 'dm', sahihab: 'sa', daifadab: 'dp', fawaid: 'fw', mawduat_ibnjawzi: 'mj', mawduat_saghani: 'mg', ilal_mutanahiya: 'il', maqasid_hasana: 'mh', durrar_muntathira: 'dr', kashf_khafa: 'kk', asna_matalib: 'as', hibban_ta: 'ht', ibnkhuzayma: 'kz', darqutni: 'dq', tabarani_kabir: 'tk', tabarani_awsat: 'tw', abuyala: 'ay'};
+  var PRE = { bukhari: 'bu', muslim: 'mu', abudawud: 'ab', tirmidhi: 'ti', nasai: 'na', ibnmajah: 'ib', malik: 'ma', darimi: 'da', nawawi: 'nw', riyad: 'ri', bulugh: 'bl', adab: 'ad', shamail: 'sh', mishkat: 'mk', qudsi: 'qd', ahmad: 'hm', hibban: 'hb', mustadrak: 'md', sahihjami: 'sj', daifjami: 'dj', sahihnasai: 'pn', sahihbukhari: 'mb', sahihab: 'sa', sahihahadith: 'st', daifahadith: 'dh', sahihmawd: 'sm', daiftirmidhi: 'tm', daifabudawud: 'dw', daifnasai: 'dn', daifmawd: 'dm', sahihab: 'sa', daifadab: 'dp', fawaid: 'fw', mawduat_ibnjawzi: 'mj', mawduat_saghani: 'mg', ilal_mutanahiya: 'il', maqasid_hasana: 'mh', durrar_muntathira: 'dr', kashf_khafa: 'kk', asna_matalib: 'as', hibban_ta: 'ht', ibnkhuzayma: 'kz', darqutni: 'dq', tabarani_kabir: 'tk', tabarani_awsat: 'tw'};
   function prefixOf(slug) { return PRE[slug] || slug.slice(0, 2); }
   function slugFromId(id) { var p = id.slice(0, 2); for (var k in PRE) if (PRE[k] === p) return k; return ''; }
   function idOf(slug, n) { return prefixOf(slug) + n; }
