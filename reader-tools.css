@@ -1,0 +1,13 @@
+.reader-tools{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap;margin-bottom:1rem;font-size:.85rem;color:var(--pearl2,#eee)}
+.reader-tools button{font:inherit;cursor:pointer;color:inherit;background:transparent;border:1px solid currentColor;border-radius:.6rem;padding:.35rem .65rem}
+.reader-tools button:focus-visible{outline:2px solid #e7b96d;outline-offset:3px}
+html[data-reader-size="2"] .matn-box .matn{font-size:1.18em}
+html[data-reader-size="3"] .matn-box .matn{font-size:1.4em}
+html[data-reader-size="4"] .matn-box .matn{font-size:1.65em}
+@media print{
+ .nav,.tabbar,.foot,.reader-tools,.actions,.bg-aura,.bg-grain{display:none!important}
+ body,.matn-box,.card{background:white!important;color:black!important}
+ .matn-box .matn,.full,.hukm-list li,.hukm-badge{color:black!important}
+ .view{max-width:none!important;margin:0!important;padding:0!important}
+ .matn-box{border:1px solid #999!important;box-shadow:none!important}
+}
