@@ -434,7 +434,7 @@
     var ta = document.getElementById('q');
     var run = function () { doCheck(ta.value); };
     document.getElementById('go').addEventListener('click', run);
-    document.getElementById('clr').addEventListener('click', function () { ta.value = ''; document.getElementById('res').innerHTML = ''; ta.focus(); });
+    document.getElementById('clr').addEventListener('click', function () { ta.value = ''; checkRun++; document.getElementById('res').innerHTML = ''; ta.focus(); });
     ta.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); run(); } });
     if (q0) run();
   }
@@ -453,37 +453,41 @@
     }).catch(function (e) { IXLOAD = null; throw e; });
     return IXLOAD;
   }
+  var checkRun = 0;
   async function doCheck(text) {
-    var res = document.getElementById('res');
-    var nq = norm(text);
-    if (nq.length < 4) { res.innerHTML = '<div class="note">اكتب أربع كلمات أو أكثر لنبحث بجدوى.</div>'; return; }
+    var res = document.getElementById('res'), run = ++checkRun;
+    var nq = norm(text), words = nq.split(' ').filter(function (w, i, a) { return w.length > 2 && a.indexOf(w) === i; });
+    if (nq.length < 4 || !words.length) { res.innerHTML = '<div class="note">اكتب كلمة من ثلاثة أحرف على الأقل للبحث.</div>'; return; }
     res.innerHTML = '<div class="empty"><b>نبحث…</b><span class="muted">نحمّل فهرس الكتب أول مرة فقط</span></div>';
     var books;
     try {
-      books = await loadIx(function (d, t) { var el = document.getElementById('res'); if (el) el.innerHTML = '<div class="empty"><b>نبحث…</b><span class="muted">' + toAr(d) + ' من ' + toAr(t) + ' كتب</span></div>'; });
-    } catch (e) { return res.innerHTML = '<div class="note">تعذّر تحميل الفهرس.</div>'; }
-    var words = nq.split(' ').filter(function (w) { return w.length > 2; });
-    if (!words.length) { res.innerHTML = '<div class="note">اكتب كلمة واحدة من ثلاثة أحرف على الأقل.</div>'; return; }
+      books = await loadIx(function (d, t) { if (res.isConnected && run === checkRun) res.innerHTML = '<div class="empty"><b>نبحث…</b><span class="muted">' + toAr(d) + ' من ' + toAr(t) + ' كتب</span></div>'; });
+    } catch (e) { if (res.isConnected && run === checkRun) res.innerHTML = '<div class="note">تعذّر تحميل الفهرس. أعد المحاولة.</div>'; return; }
+    if (!res.isConnected || run !== checkRun) return;
     var hits = [];
-    for (var bi = 0; bi < books.length; bi++) {
-      var bk = books[bi], arr = bk.s;
-      for (var i = 0; i < arr.length; i++) {
-        var st = arr[i], ok = true, sc = 0;
-        for (var j = 0; j < words.length; j++) { if (st.indexOf(words[j]) > -1) sc++; else { ok = false; break; } }
-        if (ok && sc) hits.push({ b: bk, n: bk.n[i], s: st, sc: sc });
-      }
+    books.forEach(function (bk) {
+      bk.s.forEach(function (raw, i) {
+        var st = norm(raw), count = 0;
+        words.forEach(function (w) { if (st.indexOf(w) !== -1) count++; });
+        if (count === words.length) hits.push({ b: bk, n: bk.n[i], s: raw, exact: st.indexOf(nq) !== -1 });
+      });
+    });
+    hits.sort(function (a, b) { return Number(b.exact) - Number(a.exact) || a.s.length - b.s.length; });
+    if (!hits.length) {
+      res.innerHTML = '<div class="empty"><b>لم نجد هذا النص في الكتب</b><span class="muted">جرّب كلمات أقل أو صياغة أقرب. وعدم الوجود هنا لا يعني الحكم على الحديث.</span></div>'; return;
     }
-    hits.sort(function (a, b) { return b.sc - a.sc || a.s.length - b.s.length; });
-    var top = hits.slice(0, 30);
-    if (!top.length) {
-      res.innerHTML = '<div class="empty"><b>لم نجد هذا النص في الكتب</b><span class="muted">جرّب كلمات أقل أو صياغة أقرب. وعدم الوجود هنا لا يعني الحكم على الحديث.</span></div>';
-      return;
-    }
-    res.innerHTML = '<div class="hd-ref" style="margin-bottom:14px"><span class="tag em">' + toAr(hits.length) + ' نتيجة</span><span>الأقرب أولًا</span></div>' +
-      top.map(function (x) {
+    var shown = 0;
+    res.innerHTML = '<div class="hd-ref"><span class="tag em">' + toAr(hits.length) + ' نتيجة</span><span>الأقرب أولًا</span></div><div id="check-list"></div><button class="btn ghost" id="more-check" type="button">المزيد</button>';
+    var list = res.querySelector('#check-list'), more = res.querySelector('#more-check');
+    function append() {
+      var batch = hits.slice(shown, shown + 30); shown += batch.length;
+      list.insertAdjacentHTML('beforeend', batch.map(function (x) {
         return '<a class="hrow" href="#hadith/' + idOf(x.b.slug, x.n) + '"><div class="top"><span>' + esc(x.b.title) + '</span><span>حديث ' + toAr(x.n) + '</span></div>' +
-          '<div class="matn" style="font-family:var(--ui);font-size:14.5px;line-height:1.9;color:var(--pearl2)">' + esc(x.s.slice(0, 220)) + '…</div></a>';
-      }).join('');
+          '<div class="matn" style="font-family:var(--ui);font-size:14.5px;line-height:1.9;color:var(--pearl2)">' + esc(x.s.slice(0, 220)) + (x.s.length > 220 ? '…' : '') + '</div></a>';
+      }).join(''));
+      more.hidden = shown >= hits.length;
+    }
+    more.addEventListener('click', append); append();
   }
 
   var NARR = null;
