@@ -1,0 +1,32 @@
+name: Hadithi quality checks
+on:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Check JavaScript syntax
+        run: |
+          node --check hadithi.js
+          node --check language-guide.js
+          node --check reader-tools.js
+      - name: Check application shell assets
+        run: |
+          python3 - <<'PY'
+          from html.parser import HTMLParser
+          from pathlib import Path
+          class Assets(HTMLParser):
+              def handle_starttag(self, tag, attrs):
+                  a = dict(attrs)
+                  url = a.get('src') if tag == 'script' else a.get('href') if tag == 'link' and a.get('rel') == 'stylesheet' else None
+                  if url and not url.startswith(('http:', 'https:', 'data:')):
+                      assert Path(url.split('?')[0]).is_file(), url
+          Assets().feed(Path('index.html').read_text(encoding='utf-8'))
+          PY
