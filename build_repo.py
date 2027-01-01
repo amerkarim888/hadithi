@@ -260,7 +260,6 @@ def fetch(outdir='.'):
             here = os.path.dirname(os.path.abspath(__file__))
             meta = os.path.join(here, 'srcparts', slug + '-meta.json')
             if os.path.exists(meta):
-                import glob
                 chs = json.load(open(meta, encoding='utf-8'))['chapters']
                 hs = []
                 for f in sorted(glob.glob(os.path.join(here, 'srcparts', slug + '-p*.json')),
