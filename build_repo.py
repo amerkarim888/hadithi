@@ -3,6 +3,14 @@
 import json, re, os, sys, glob
 
 SRC = '/tmp'
+# cross-book near-duplicate map (generated offline): canon {slug:num -> [[slug,num],...]}, hidden {slug:num -> canonKey}
+DD_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'dedupe.json')
+try:
+    DD = json.load(open(DD_PATH, encoding='utf-8'))
+except Exception:
+    DD = {'canon': {}, 'hidden': {}}
+DD_CANON, DD_HIDDEN = DD.get('canon', {}), DD.get('hidden', {})
+
 BASE = 'https://raw.githubusercontent.com/AhmedBaset/hadith-json/main/db/by_book/'
 CORPUS = {k: BASE + 'the_9_books/' + k + '.json' for k in
           ['bukhari', 'muslim', 'abudawud', 'tirmidhi', 'nasai', 'ibnmajah', 'malik', 'darimi', 'ahmed']}
@@ -458,9 +466,19 @@ def main(outdir):
                     nk = key_of(chain[j + 1]); Lk['up'][nk] = Lk['up'].get(nk, 0) + 1
                 if j > 0:
                     nk = key_of(chain[j - 1]); Lk['down'][nk] = Lk['down'].get(nk, 0) + 1
-        json.dump({'slug': slug, 'n': ns, 'c': cs, 't': ts, 'g': gs},
+        xs = []
+        for _num in ns:
+            _k = f'{slug}:{_num}'
+            if _k in DD_HIDDEN:
+                xs.append(DD_HIDDEN[_k])
+            elif _k in DD_CANON:
+                xs.append(DD_CANON[_k])
+            else:
+                xs.append(None)
+        _hid = sum(1 for _x in xs if _x == 1)
+        json.dump({'slug': slug, 'n': ns, 'c': cs, 't': ts, 'g': gs, 'x': xs},
                   open(f'{outdir}/{slug}.json', 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
-        json.dump({'slug': slug, 'n': ns, 'c': cs, 's': ix},
+        json.dump({'slug': slug, 'n': ns, 'c': cs, 's': ix, 'h': [1 if _x and isinstance(_x, str) else 0 for _x in xs]},
                   open(f'{outdir}/{slug}-ix.json', 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
         cc = {}
         for c in cs: cc[c] = cc.get(c, 0) + 1
@@ -477,7 +495,7 @@ def main(outdir):
             elif 'hasan' in cs: st['hasan'] += 1
             else: st['none'] += 1
         books_meta.append({'slug': slug, 'title': title, 'author': author, 'total': len(hs),
-                           'graded': graded, 'stats': st, 'chapters': chs})
+                           'hidden': _hid, 'graded': graded, 'stats': st, 'chapters': chs})
         print(f'{slug}: graded {graded}/{len(hs)} {st}', flush=True)
         total += len(hs)
         print(f'{slug}: {len(hs)} hadiths, {len(chs)} chapters', flush=True)
@@ -489,7 +507,9 @@ def main(outdir):
                       'down': [[disp.get(u, u), c] for u, c in sorted(Lk['down'].items(), key=lambda kv: -kv[1])[:6]]})
     for i, n in enumerate(narrs):
         n['num'] = i + 1
-    json.dump({'books': books_meta, 'totalHadith': total, 'totalNarrators': len(narrs),
+    _hidden_total = sum(b.get('hidden', 0) for b in books_meta)
+    json.dump({'books': books_meta, 'totalHadith': total, 'totalShown': total - _hidden_total,
+               'totalHidden': _hidden_total, 'totalNarrators': len(narrs),
                'totalGraded': sum(b.get('graded', 0) for b in books_meta)},
               open(f'{outdir}/catalog.json', 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
     # light index for the narrators page: [num, name, count, comp]
@@ -535,11 +555,14 @@ def package(outdir):
             part = {'n': n[k:k + CH], 'c': c[k:k + CH], 't': t[k:k + CH]}
             if any(x for x in g[k:k + CH]):
                 part['g'] = g[k:k + CH]
+            x = d.get('x') or [None] * len(n)
+            if any(x[k:k + CH]):
+                part['x'] = x[k:k + CH]
             json.dump(part, open(f'{outdir}/{slug}-{k // CH + 1}.json', 'w', encoding='utf-8'),
                       ensure_ascii=False, separators=(',', ':'))
             b['chunks'] += 1
         ix = json.load(open(f'{outdir}/{slug}-ix.json', encoding='utf-8'))
-        json.dump({'slug': slug, 'n': ix['n'], 'c': ix['c'], 's': ix['s']},
+        json.dump({'slug': slug, 'n': ix['n'], 'c': ix['c'], 's': ix['s'], 'h': ix.get('h')},
                   open(f'{outdir}/{slug}-ix.json', 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
         ranges = []
         for i, cid in enumerate(c):
@@ -575,7 +598,7 @@ def package(outdir):
     bk = json.load(open(f'{outdir}/bukhari-1.json', encoding='utf-8'))
     i0 = bk['n'].index(1)
     json.dump({'n': 1, 'b': 'bukhari', 'book': 'صحيح البخاري', 't': bk['t'][i0],
-               'stats': {'hadith': cat['totalHadith'], 'narr': cat['totalNarrators'], 'books': len(cat['books']),
+               'stats': {'hadith': cat.get('totalShown', cat['totalHadith']), 'all': cat['totalHadith'], 'hidden': cat.get('totalHidden', 0), 'narr': cat['totalNarrators'], 'books': len(cat['books']),
                          'chapters': sum(len(x['chapters']) for x in cat['books'])}},
               open(f'{outdir}/hero-full.json', 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
     print('packaged', sum(b['chunks'] for b in cat['books']), 'chunks', flush=True)

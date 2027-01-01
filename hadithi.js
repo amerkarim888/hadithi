@@ -23,7 +23,7 @@
       .catch(function (e) { delete cache[u]; throw e; });
     return cache[u];
   }
-  var DV = '17';
+  var DV = '18';
   var META = null, METAP = null;
   function meta() {
     if (META) return Promise.resolve(META);
@@ -45,7 +45,7 @@
   }
   async function hadithAt(slug, i) {
     var d = await chunk(slug, chunkOf(i)), o = i % CH;
-    return { n: d.n[o], c: d.c[o], t: d.t[o], g: d.g ? d.g[o] : null };
+    return { n: d.n[o], c: d.c[o], t: d.t[o], g: d.g ? d.g[o] : null, x: d.x ? d.x[o] : null };
   }
   function norm(s) {
     return String(s || '')
@@ -195,11 +195,12 @@
             '<a class="btn ghost" href="#hadith/' + hid + '">حديث السند الكامل</a>' +
           '</div>' +
           '<div class="stats">' +
-            '<div class="stat"><b>' + toAr(s.hadith) + '</b><span>حديثًا كاملًا</span></div>' +
+            '<div class="stat"><b>' + toAr(s.hadith) + '</b><span>حديثًا معروضًا</span></div>' +
             '<div class="stat"><b>' + toAr(s.books) + '</b><span>كتب</span></div>' +
             '<div class="stat"><b>' + toAr(s.chapters) + '</b><span>بابًا</span></div>' +
             '<div class="stat"><b>' + toAr(s.narr) + '</b><span>راويًا</span></div>' +
           '</div>' +
+          (s.all ? '<p class="muted" style="font-size:12.5px;margin-top:10px">من أصل ' + toAr(s.all) + ' حديثًا في الكتب؛ أُخفي ' + toAr(s.hidden || 0) + ' نسخة متشابهة من القوائم، وكل نسخة باقية في كتابها.</p>' : '') +
         '</div>' +
         '<div class="chain-card">' +
           '<div class="chain-cap"><span>سند حديث ١ في صحيح البخاري</span><span>' + toAr(ch.length + 1) + ' رواة</span></div>' +
@@ -279,7 +280,8 @@
     mount('<div class="eyebrow">الأحاديث</div><h1>الكتب</h1>' +
       '<p class="lead">النصوص كاملة بالتشكيل، والأبواب، وسند كل حديث. اختر كتابًا لتبدأ القراءة.</p>' +
       '<div class="grid g3" style="margin-top:26px">' + cards + '</div>' +
-      '<div class="note" style="margin-top:34px">مجموع ما في المنصة ' + toAr(m.totalHadith) + ' حديثًا: كل حديث في الكتب كما في نسخها المرقمنة، مرقّمًا بأرقامه في كتابه.</div>');
+      '<div class="note" style="margin-top:34px">مجموع ما في المنصة ' + toAr(m.totalHadith) + ' حديثًا في الكتب كما في نسخها المرقمنة، ' +
+        'تُعرض منها ' + toAr(m.totalShown || m.totalHadith) + ' بعد إزالة ' + toAr(m.totalHidden || 0) + ' نسخة متشابهة (كل نسخة باقية في كتابها وصفحتها).</div>');
   }
 
   var PAGE = 30;
@@ -382,6 +384,24 @@
     var i = idxOfN(slug, n);
     if (i < 0) return fail('الحديث غير موجود');
     var h = await hadithAt(slug, i), is = isnad(h.t);
+    var xref = '';
+    if (h.x) {
+      if (typeof h.x === 'string') {
+        var _cs = h.x.split(':'), _cslug = _cs[0], _cnum = _cs[1];
+        var _cb = bookMeta(_cslug);
+        xref = '<div class="note" style="margin:18px 0"><b>نسخة أخرى من الحديث:</b> هذا الحديث مذكور كذلك في ' +
+          '<a href="#hadith/' + prefixOf(_cslug) + _cnum + '" style="color:var(--burg3)">' +
+          esc(_cb ? _cb.title : _cslug) + ' ' + toAr(_cnum) + '</a>، وهو الموضع الذي يُعرض في القوائم والبحث.</div>';
+      } else if (h.x.length) {
+        xref = '<div class="card" style="margin:18px 0;padding:16px 18px"><div class="eyebrow">موجود كذلك في</div>' +
+          '<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px">' +
+          h.x.map(function (r) {
+            var _b = bookMeta(r[0]);
+            return '<a class="btn ghost sm" href="#hadith/' + prefixOf(r[0]) + r[1] + '">' +
+              esc(_b ? _b.title : r[0]) + ' ' + toAr(r[1]) + '</a>';
+          }).join('') + '</div></div>';
+      }
+    }
     var NUMS = await loadNums(is.ch);
     var c = b.chapters.filter(function (x) { return x.id === h.c; })[0];
     var prev = i > 0 ? await hadithAt(slug, i - 1) : null;
@@ -399,6 +419,7 @@
         '<details style="margin-top:20px"><summary style="cursor:pointer;font-size:13.5px;color:var(--pearl3)">النص كاملًا بالسند كما في الكتاب</summary>' +
         '<div class="full">' + esc(h.t) + '</div></details>' +
       '</div>' +
+      xref +
       hukmHTML(h.g) +
       '<section class="sect"><div class="eyebrow">السند</div><h2 style="font-size:24px;margin:6px 0 14px">من نقله إلى الكتاب</h2>' +
         '<div class="isnad-row">' + isnaHTML(is.ch, NUMS) + '</div>' +
@@ -445,7 +466,7 @@
       return Promise.all(m.books.map(function (b) {
         return getJSON(b.slug + '-ix.json?v=' + DV).then(function (d) {
           done++; if (onp) onp(done, m.books.length);
-          return { slug: b.slug, title: b.title, n: d.n, c: d.c, s: d.s };
+          return { slug: b.slug, title: b.title, n: d.n, c: d.c, s: d.s, h: d.h };
         });
       })).then(function (res) { IX = res; return res; });
     });
@@ -465,6 +486,7 @@
     for (var bi = 0; bi < books.length; bi++) {
       var bk = books[bi], arr = bk.s;
       for (var i = 0; i < arr.length; i++) {
+        if (bk.h && bk.h[i]) continue;
         var st = arr[i], ok = true, sc = 0;
         for (var j = 0; j < words.length; j++) { if (st.indexOf(words[j]) > -1) sc++; else { ok = false; break; } }
         if (ok && sc) hits.push({ b: bk, n: bk.n[i], s: st, sc: sc });
@@ -614,7 +636,7 @@
       return Promise.all(m.books.map(function (b) {
         return getJSON(b.slug + '-ix.json?v=' + DV).then(function (d) {
           done++; if (onp) onp(done, m.books.length);
-          return { slug: b.slug, title: b.title, n: d.n, c: d.c, s: d.s };
+          return { slug: b.slug, title: b.title, n: d.n, c: d.c, s: d.s, h: d.h };
         });
       })).then(function (res) { IX = res; return res; });
     });
@@ -634,6 +656,7 @@
     for (var bi = 0; bi < books.length; bi++) {
       var bk = books[bi], arr = bk.s;
       for (var i = 0; i < arr.length; i++) {
+        if (bk.h && bk.h[i]) continue;
         var st = arr[i], ok = true, sc = 0;
         for (var j = 0; j < words.length; j++) { if (st.indexOf(words[j]) > -1) sc++; else { ok = false; break; } }
         if (ok && sc) hits.push({ b: bk, n: bk.n[i], s: st, sc: sc });
@@ -779,7 +802,7 @@
       '</div></section>' +
       '<section class="sect"><div class="sect-head"><div><div class="eyebrow">كيف بُني</div><h2 style="font-size:26px">عمل يدوي وبيانات مفتوحة</h2></div></div>' +
       '<div class="grid g2">' +
-        '<div class="card"><h3 style="font-size:18px">البيانات</h3><p>نصوص الكتب وأبوابها من نسخ مرقمنة متاحة للعامة، ثم اخترنا ' + toAr(m.totalHadith) + ' حديثًا موزّعة على الأبواب، واستخرجنا السند من نص كل حديث آليًا.</p></div>' +
+        '<div class="card"><h3 style="font-size:18px">البيانات</h3><p>نصوص الكتب وأبوابها من نسخ مرقمنة متاحة للعامة، ثم اخترنا ' + toAr(m.totalHadith) + ' حديثًا موزّعة على الأبواب (تُعرض ' + toAr(m.totalShown || m.totalHadith) + ' منها بعد إزالة المتشابه)، واستخرجنا السند من نص كل حديث آليًا.</p></div>' +
         '<div class="card"><h3 style="font-size:18px">الواجهة</h3><p>صفحات ثابتة سريعة، بلا حساب ولا تتبّع، تعمل على الهاتف. الهوية البصرية: عقيق داكن، وعنّابي، ولؤلؤي، وزمرّدي.</p></div>' +
       '</div></section>');
   }
