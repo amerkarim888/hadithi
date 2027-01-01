@@ -339,6 +339,15 @@ def main(outdir):
         if not d.get('hadiths'):
             print('empty book, skipping', slug, flush=True)
             continue
+        gside = {}
+        _h0 = os.path.dirname(os.path.abspath(__file__))
+        _gp = sorted(glob.glob(os.path.join(_h0, 'pack', 'grades-' + slug + '-*.txt'))) + \
+              sorted(glob.glob(os.path.join(_h0, 'grades-' + slug + '-*.txt')))
+        if _gp:
+            import base64 as _b64g, gzip as _gzg
+            gside = json.loads(_gzg.decompress(_b64g.b64decode(
+                ''.join(open(f, encoding='utf-8').read() for f in _gp))).decode('utf-8'))
+            print('grades sidecar', slug, len(gside), flush=True)
         chapters = {c['id']: re.sub(r'^كتاب\s*', '', c['arabic']).strip() for c in d['chapters']}
         hs = d['hadiths']
         ns = []; cs = []; ts = []; ix = []; gs = []
@@ -349,7 +358,7 @@ def main(outdir):
             chain, matn = parse_isnad(txt)
             ns.append(h['idInBook']); cs.append(h['chapterId']); ts.append(txt)
             key = re.sub(r'\s+', '', txt)
-            rows = gmap.get(key) or h.get('grades')
+            rows = gmap.get(key) or h.get('grades') or gside.get(str(h.get('id')))
             if not rows:
                 num = fuzzy_grade(key, PRE.get(slug, {}))
                 if num: rows = gnum_of(slug, num)
