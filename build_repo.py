@@ -55,6 +55,30 @@ BOOKS = [
 HDITH_GRADES = {'sahihjami', 'daifjami', 'hibban', 'sahihahadith'}
 HDITH = {'ahmad': 8, 'hibban': 10, 'mustadrak': 24, 'sahihjami': 2449, 'daifjami': 2109,
          'sahihnasai': 2064, 'sahihbukhari': 3257, 'sahihahadith': 2016, 'daifahadith': 2017, 'sahihmawd': 2689, 'daiftirmidhi': 2070, 'daifabudawud': 2184, 'daifnasai': 2065, 'daifmawd': 2697, 'sahihab': 2079, 'daifadab': 2081, 'hibban_ta': 2042, 'ibnkhuzayma': 11, 'darqutni': 18, 'tabarani_kabir': 12, 'tabarani_awsat': 13}
+
+# --- كتب مضافة من موقع مدارات الحديث (app.abuabdullah.online) — بياناتها في extra-books.json ---
+EXTRA_BOOKS = [
+    ('fawaid', 'الفوائد المجموعة', 'الإمام محمد بن علي الشوكاني'),
+    ('mawduat_ibnjawzi', 'الموضوعات لابن الجوزي', 'الإمام أبو الفرج ابن الجوزي'),
+    ('mawduat_saghani', 'الموضوعات للصغاني', 'الإمام الحسن بن محمد الصغاني'),
+    ('ilal_mutanahiya', 'العلل المتناهية', 'الإمام أبو الفرج ابن الجوزي'),
+    ('maqasid_hasana', 'المقاصد الحسنة', 'الحافظ شمس الدين السخاوي'),
+    ('durrar_muntathira', 'الدرر المنتثرة', 'الحافظ جلال الدين السيوطي'),
+    ('kashf_khafa', 'كشف الخفاء', 'الإمام إسماعيل العجلوني'),
+    ('asna_matalib', 'أسنى المطالب', 'الشيخ محمد بن درويش الحوت البيروتي'),
+]
+EXTRA_SLUGS = {x[0] for x in EXTRA_BOOKS}
+_EXTRA_CACHE = {}
+def extra_data():
+    if not _EXTRA_CACHE:
+        p = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'extra-books.json')
+        if os.path.exists(p):
+            _EXTRA_CACHE.update(json.load(open(p, encoding='utf-8')))
+    return _EXTRA_CACHE
+for _s, _t, _a in EXTRA_BOOKS:
+    if _s not in [x[0] for x in BOOKS]:
+        BOOKS.append((_s, _t, _a))
+    HDITH.setdefault(_s, 0)
 DIAC = set(range(0x064B, 0x0660)) | {0x0670, 0x0653, 0x0654, 0x0655, 0x0640}
 for r in [(0x06D6, 0x06ED), (0x08D3, 0x08FF)]:
     DIAC |= set(range(r[0], r[1] + 1))
@@ -274,6 +298,12 @@ def fetch(outdir='.'):
         p = f'{SRC}/ab_{slug}.json'
         if os.path.exists(p) and os.path.getsize(p) > 100000:
             continue
+        if slug in EXTRA_SLUGS:
+            xd = extra_data().get(slug)
+            if xd:
+                json.dump(xd, open(p, 'w', encoding='utf-8'), ensure_ascii=False)
+                print('extra book', slug, len(xd['hadiths']), 'hadiths', flush=True)
+                continue
         if slug in HDITH and os.path.exists(f'{outdir}/{slug}-1.json'):
             print('have chunks already, not fetching', slug, flush=True)
             continue
@@ -386,7 +416,7 @@ def main(outdir):
         graded = 0
         for h in hs:
             txt = re.sub(r'\s+', ' ', h['arabic']).strip()
-            chain, matn = parse_isnad(txt)
+            chain, matn = ([], txt) if slug in EXTRA_SLUGS else parse_isnad(txt)
             ns.append(h['idInBook']); cs.append(h['chapterId']); ts.append(txt)
             key = re.sub(r'\s+', '', txt)
             rows = gmap.get(key) or h.get('grades') or gside.get(str(h.get('id')))
