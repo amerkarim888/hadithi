@@ -57,7 +57,7 @@
       .replace(/[\u061F\u060C\u061B:؛.,،\-–—()\[\]{}"«»\u201c\u201d]/g, ' ')
       .replace(/\s+/g, ' ').trim();
   }
-  var PRE = { bukhari: 'bu', muslim: 'mu', abudawud: 'ab', tirmidhi: 'ti', nasai: 'na', ibnmajah: 'ib', malik: 'ma', darimi: 'da', nawawi: 'nw', riyad: 'ri', bulugh: 'bl', adab: 'ad', shamail: 'sh', mishkat: 'mk', qudsi: 'qd', ahmad: 'hm', hibban: 'hb', mustadrak: 'md' };
+  var PRE = { bukhari: 'bu', muslim: 'mu', abudawud: 'ab', tirmidhi: 'ti', nasai: 'na', ibnmajah: 'ib', malik: 'ma', darimi: 'da', nawawi: 'nw', riyad: 'ri', bulugh: 'bl', adab: 'ad', shamail: 'sh', mishkat: 'mk', qudsi: 'qd', ahmad: 'hm', hibban: 'hb', mustadrak: 'md', sahihjami: 'sj', daifjami: 'dj' };
   function prefixOf(slug) { return PRE[slug] || slug.slice(0, 2); }
   function slugFromId(id) { var p = id.slice(0, 2); for (var k in PRE) if (PRE[k] === p) return k; return ''; }
   function idOf(slug, n) { return prefixOf(slug) + n; }

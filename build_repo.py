@@ -31,8 +31,10 @@ BOOKS = [
     ('ahmad',    'مسند أحمد', 'الإمام أحمد بن حنبل'),
     ('hibban',   'صحيح ابن حبان', 'الإمام ابن حبان البستي'),
     ('mustadrak','المستدرك على الصحيحين', 'الإمام الحاكم النيسابوري'),
+    ('sahihjami','صحيح الجامع الصغير وزيادته', 'الإمام محمد ناصر الدين الألباني'),
+    ('daifjami', 'ضعيف الجامع الصغير وزيادته', 'الإمام محمد ناصر الدين الألباني'),
 ]
-HDITH = {'ahmad': 8, 'hibban': 10, 'mustadrak': 24}
+HDITH = {'ahmad': 8, 'hibban': 10, 'mustadrak': 24, 'sahihjami': 2449, 'daifjami': 2109}
 DIAC = set(range(0x064B, 0x0660)) | {0x0670, 0x0653, 0x0654, 0x0655, 0x0640}
 for r in [(0x06D6, 0x06ED), (0x08D3, 0x08FF)]:
     DIAC |= set(range(r[0], r[1] + 1))
@@ -237,7 +239,7 @@ def fetch():
         print('download', slug, flush=True)
         if slug in HDITH:
             import hdith_fetch
-            json.dump(hdith_fetch.fetch_book(HDITH[slug], slug), open(p, 'w', encoding='utf-8'), ensure_ascii=False)
+            json.dump(hdith_fetch.fetch_book(HDITH[slug], slug, with_gradings=True), open(p, 'w', encoding='utf-8'), ensure_ascii=False)
         elif slug in CORPUS:
             urllib.request.urlretrieve(CORPUS[slug], p)
         else:
@@ -274,7 +276,7 @@ def main(outdir):
             chain, matn = parse_isnad(txt)
             ns.append(h['idInBook']); cs.append(h['chapterId']); ts.append(txt)
             key = re.sub(r'\s+', '', txt)
-            rows = gmap.get(key)
+            rows = gmap.get(key) or h.get('grades')
             if not rows:
                 num = fuzzy_grade(key, PRE.get(slug, {}))
                 if num: rows = gnum_of(slug, num)
