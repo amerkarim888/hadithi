@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-# grades sidecar v12 (per-book hdith gradings, merged by idInBook)
+# grades sidecar v13 (per-book hdith gradings, merged by idInBook)
 import json, re, os, sys, glob
 
 SRC = '/tmp'
@@ -411,6 +411,19 @@ def main(outdir):
                     if _g: _h['grades'] = _g; _n += 1
             print('grades merged', slug, _n, flush=True)
         chapters = {c['id']: re.sub(r'^كتاب\s*', '', c['arabic']).strip() for c in d['chapters']}
+        # DEDUPE: drop exact copy-paste duplicates inside a book, keep differing variants
+        _seen = set(); _hs = []; _dup = 0
+        for _h in d['hadiths']:
+            _t = re.sub(r'[\u0610-\u061a\u064b-\u065f\u0670\u06d6-\u06ed\u0640\u08d3-\u08ff]', '', (_h.get('arabic') or ''))
+            _k = re.sub(r'\s+', ' ', _t).strip()
+            if not _k:
+                _hs.append(_h); continue
+            if _k in _seen:
+                _dup += 1; continue
+            _seen.add(_k); _hs.append(_h)
+        if _dup:
+            print(f'{slug}: dropped {_dup} copy-paste duplicates', flush=True)
+            d = dict(d); d['hadiths'] = _hs
         hs = d['hadiths']
         ns = []; cs = []; ts = []; ix = []; gs = []
         gmap = G.get(slug, {})
