@@ -475,7 +475,7 @@ def main(outdir):
                 xs.append(DD_CANON[_k])
             else:
                 xs.append(None)
-        _hid = sum(1 for _x in xs if isinstance(_x, str))
+        _hid = sum(1 for _x in xs if _x == 1)
         json.dump({'slug': slug, 'n': ns, 'c': cs, 't': ts, 'g': gs, 'x': xs},
                   open(f'{outdir}/{slug}.json', 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
         json.dump({'slug': slug, 'n': ns, 'c': cs, 's': ix, 'h': [1 if _x and isinstance(_x, str) else 0 for _x in xs]},
@@ -508,6 +508,9 @@ def main(outdir):
     for i, n in enumerate(narrs):
         n['num'] = i + 1
     _hidden_total = sum(b.get('hidden', 0) for b in books_meta)
+    if os.path.exists(DD_PATH) and not _hidden_total:
+        raise SystemExit('dedupe.json is present but no hadith matched it: refusing to publish a build without the cross-book dedupe')
+
     json.dump({'books': books_meta, 'totalHadith': total, 'totalShown': total - _hidden_total,
                'totalHidden': _hidden_total, 'totalNarrators': len(narrs),
                'totalGraded': sum(b.get('graded', 0) for b in books_meta)},
