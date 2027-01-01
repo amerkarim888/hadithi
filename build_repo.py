@@ -348,6 +348,13 @@ def main(outdir):
             gside = json.loads(_gzg.decompress(_b64g.b64decode(
                 ''.join(open(f, encoding='utf-8').read() for f in _gp))).decode('utf-8'))
             print('grades sidecar', slug, len(gside), flush=True)
+        if gside:
+            _n = 0
+            for _h in d['hadiths']:
+                if not _h.get('grades'):
+                    _g = gside.get(str(_h.get('idInBook')))
+                    if _g: _h['grades'] = _g; _n += 1
+            print('grades merged', slug, _n, flush=True)
         chapters = {c['id']: re.sub(r'^كتاب\s*', '', c['arabic']).strip() for c in d['chapters']}
         hs = d['hadiths']
         ns = []; cs = []; ts = []; ix = []; gs = []
