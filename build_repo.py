@@ -238,8 +238,20 @@ def fetch():
             continue
         print('download', slug, flush=True)
         if slug in HDITH:
-            import hdith_fetch
-            json.dump(hdith_fetch.fetch_book(HDITH[slug], slug, with_gradings=True), open(p, 'w', encoding='utf-8'), ensure_ascii=False)
+            here = os.path.dirname(os.path.abspath(__file__))
+            meta = os.path.join(here, 'srcparts', slug + '-meta.json')
+            if os.path.exists(meta):
+                import glob
+                chs = json.load(open(meta, encoding='utf-8'))['chapters']
+                hs = []
+                for f in sorted(glob.glob(os.path.join(here, 'srcparts', slug + '-p*.json')),
+                                key=lambda x: int(re.search(r'-p(\d+)\.json$', x).group(1))):
+                    hs += json.load(open(f, encoding='utf-8'))
+                json.dump({'chapters': chs, 'hadiths': hs}, open(p, 'w', encoding='utf-8'), ensure_ascii=False)
+                print('assembled', slug, len(hs), 'hadiths from srcparts', flush=True)
+            else:
+                import hdith_fetch
+                json.dump(hdith_fetch.fetch_book(HDITH[slug], slug, with_gradings=True), open(p, 'w', encoding='utf-8'), ensure_ascii=False)
         elif slug in CORPUS:
             urllib.request.urlretrieve(CORPUS[slug], p)
         else:

@@ -1,11 +1,11 @@
 # -*- coding: utf-8 -*-
 """Fetch a whole book from the hdith.com API (api/v1) into the app's AB-shaped JSON."""
-import json, time, urllib.error, urllib.request, urllib.parse, re
+import json, os, time, urllib.error, urllib.request, urllib.parse, re
 UA = {'User-Agent': 'Mozilla/5.0'}
 API = 'https://hdith.com/api/v1'
 
 _LAST = [0.0]
-MIN_GAP = 0.6          # seconds between any two requests to the API
+MIN_GAP = float(os.environ.get("HDITH_GAP", "0.6"))
 
 def _throttle():
     dt = time.time() - _LAST[0]
@@ -24,7 +24,8 @@ def _get(url, tries=9):
                 wait = 15 * (i + 1)
                 ra = e.headers.get('Retry-After') if e.headers else None
                 if ra and str(ra).isdigit():
-                    wait = max(wait, int(ra))
+                    wait = max(wait, min(int(ra), 120))
+                wait = min(wait, 120)
                 print(f'   {e.code} from hdith, waiting {wait}s (try {i + 1}/{tries})', flush=True)
                 time.sleep(wait)
                 continue
@@ -35,23 +36,9 @@ def _get(url, tries=9):
             time.sleep(3 + 3 * i)
 
 def _leaves(book_id):
-    """Depth-first walk of the TOC, returning (chapter_id, title) for chapters that hold hadiths."""
-    out = []
-    stack = [f'{API}/books/{book_id}/toc']
-    seen = set()
-    while stack:
-        url = stack.pop()
-        d = _get(url)
-        for c in d.get('data') or []:
-            cid = c['id']
-            if cid in seen: continue
-            seen.add(cid)
-            if c.get('hadith_count'):
-                out.append((cid, c['title']))
-            if c.get('has_subchapters'):
-                stack.append(f'{API}/books/{book_id}/toc?parent_id={cid}')
-            time.sleep(0.4)
-    return out
+    """Top-level chapters of the book (the source's own division)."""
+    d = _get(f'{API}/books/{book_id}/toc')
+    return [(c['id'], c['title']) for c in (d.get('data') or [])]
 
 def _hadiths(book_id, cid):
     rows, page = [], 1
@@ -86,7 +73,6 @@ def fetch_gradings(ids):
                 st = (g.get('statement') or '').strip()
                 if nm and st: rows.append([nm, st, _cls(st)])
             if rows: out[h['id']] = rows
-        time.sleep(0.4)
     return out
 
 def fetch_book(book_id, slug, with_gradings=False):
