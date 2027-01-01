@@ -66,6 +66,7 @@ def fetch_gradings(ids):
     for i in range(0, len(ids), B):
         chunk = ids[i:i + B]
         d = _get(f'{API}/hadiths/batch?ids=' + ','.join(str(x) for x in chunk))
+        if not isinstance(d, dict): continue
         for h in d.get('data') or []:
             rows = []
             for g in h.get('gradings') or []:

@@ -251,7 +251,15 @@ def fetch():
                 print('assembled', slug, len(hs), 'hadiths from srcparts', flush=True)
             else:
                 import hdith_fetch
-                json.dump(hdith_fetch.fetch_book(HDITH[slug], slug, with_gradings=True), open(p, 'w', encoding='utf-8'), ensure_ascii=False)
+                try:
+                    book = hdith_fetch.fetch_book(HDITH[slug], slug, with_gradings=False)
+                except Exception as e:
+                    print('SKIP', slug, 'hdith fetch failed:', repr(e), flush=True)
+                    book = None
+                if book and book.get('hadiths'):
+                    json.dump(book, open(p, 'w', encoding='utf-8'), ensure_ascii=False)
+                else:
+                    json.dump({'chapters': [], 'hadiths': []}, open(p, 'w', encoding='utf-8'), ensure_ascii=False)
         elif slug in CORPUS:
             urllib.request.urlretrieve(CORPUS[slug], p)
         else:
@@ -278,6 +286,9 @@ def main(outdir):
         return GN.get(sl, {}).get(num)
     for bi, (slug, title, author) in enumerate(BOOKS):
         d = json.load(open(f'{SRC}/ab_{slug}.json', encoding='utf-8'))
+        if not d.get('hadiths'):
+            print('empty book, skipping', slug, flush=True)
+            continue
         chapters = {c['id']: re.sub(r'^كتاب\s*', '', c['arabic']).strip() for c in d['chapters']}
         hs = d['hadiths']
         ns = []; cs = []; ts = []; ix = []; gs = []
