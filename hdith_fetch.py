@@ -13,7 +13,7 @@ def _throttle():
         time.sleep(MIN_GAP - dt)
     _LAST[0] = time.time()
 
-def _get(url, tries=9):
+def _get(url, tries=4):
     for i in range(tries):
         _throttle()
         try:
@@ -21,7 +21,7 @@ def _get(url, tries=9):
             return json.loads(urllib.request.urlopen(req, timeout=90).read().decode('utf-8'))
         except urllib.error.HTTPError as e:
             if e.code == 429 or e.code >= 500:
-                wait = 15 * (i + 1)
+                wait = 30 * (i + 1)
                 ra = e.headers.get('Retry-After') if e.headers else None
                 if ra and str(ra).isdigit():
                     wait = max(wait, min(int(ra), 120))
@@ -32,8 +32,9 @@ def _get(url, tries=9):
             if i == tries - 1: raise
             time.sleep(2 + 2 * i)
         except Exception:
-            if i == tries - 1: raise
+            if i == tries - 1: raise RuntimeError('hdith request failed: ' + url)
             time.sleep(3 + 3 * i)
+    raise RuntimeError('hdith rate limited: ' + url)
 
 def _leaves(book_id):
     """Top-level chapters of the book (the source's own division)."""

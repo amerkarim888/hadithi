@@ -12,6 +12,7 @@ CORPUS.update({k: BASE + 'forties/' + v + '.json' for k, v in {
     'nawawi': 'nawawi40', 'qudsi': 'qudsi40'}.items()})
 FA_ONLY = {}
 HDITH = {}   # slug -> hdith.com book id (whole book fetched from their public API)
+OLD_CAT = None
 BOOKS = [
     ('bukhari',  'صحيح البخاري', 'الإمام محمد بن إسماعيل البخاري'),
     ('muslim',   'صحيح مسلم', 'الإمام مسلم بن الحجاج النيسابوري'),
@@ -38,6 +39,7 @@ BOOKS = [
     ('sahihab','صحيح الأدب المفرد', 'الإمام محمد ناصر الدين الألباني'),
     ('sahihahadith','صحيح الترغيب والترهيب', 'الإمام محمد ناصر الدين الألباني'),
 ]
+HDITH_GRADES = {'sahihab', 'sahihjami', 'daifjami', 'hibban', 'sahihahadith'}
 HDITH = {'ahmad': 8, 'hibban': 10, 'mustadrak': 24, 'sahihjami': 2449, 'daifjami': 2109,
          'sahihnasai': 2064, 'sahihbukhari': 3257, 'sahihab': 2079, 'sahihahadith': 2016}
 DIAC = set(range(0x064B, 0x0660)) | {0x0670, 0x0653, 0x0654, 0x0655, 0x0640}
@@ -235,11 +237,14 @@ def load_grades(slugs):
         print(f'{slug}: {len(gnum)} graded numbers, {len(tmap)} distinct graded texts', flush=True)
     return out
 
-def fetch():
+def fetch(outdir='.'):
     import urllib.request
     for slug, _, _ in BOOKS:
         p = f'{SRC}/ab_{slug}.json'
         if os.path.exists(p) and os.path.getsize(p) > 100000:
+            continue
+        if slug in HDITH and os.path.exists(f'{outdir}/{slug}-1.json'):
+            print('have chunks already, not fetching', slug, flush=True)
             continue
         print('download', slug, flush=True)
         if slug in HDITH:
@@ -257,7 +262,7 @@ def fetch():
             else:
                 import hdith_fetch
                 try:
-                    book = hdith_fetch.fetch_book(HDITH[slug], slug, with_gradings=False)
+                    book = hdith_fetch.fetch_book(HDITH[slug], slug, with_gradings=(slug in HDITH_GRADES))
                 except Exception as e:
                     print('SKIP', slug, 'hdith fetch failed:', repr(e), flush=True)
                     book = None
@@ -280,7 +285,12 @@ def fetch():
 
 def main(outdir):
     os.makedirs(outdir, exist_ok=True)
-    fetch()
+    global OLD_CAT
+    OLD_CAT = None
+    if os.path.exists(f'{outdir}/catalog.json'):
+        try: OLD_CAT = json.load(open(f'{outdir}/catalog.json', encoding='utf-8'))
+        except Exception: OLD_CAT = None
+    fetch(outdir)
     books_meta = []; narr = {}; links = {}; disp = {}
     nref = {}; comp = {}
     total = 0
@@ -290,7 +300,25 @@ def main(outdir):
     def gnum_of(sl, num):
         return GN.get(sl, {}).get(num)
     for bi, (slug, title, author) in enumerate(BOOKS):
-        d = json.load(open(f'{SRC}/ab_{slug}.json', encoding='utf-8'))
+        reused = False
+        if slug in HDITH and os.path.exists(f'{outdir}/{slug}-1.json') and OLD_CAT:
+            ob = [x for x in OLD_CAT.get('books', []) if x['slug'] == slug]
+            if ob:
+                ob = ob[0]
+                ns2 = []; cs2 = []; ts2 = []; gs2 = []
+                k = 1
+                while os.path.exists(f'{outdir}/{slug}-{k}.json'):
+                    cd = json.load(open(f'{outdir}/{slug}-{k}.json', encoding='utf-8'))
+                    ns2 += cd['n']; cs2 += cd['c']; ts2 += cd['t']
+                    gs2 += cd.get('g') or [None] * len(cd['n'])
+                    k += 1
+                d = {'chapters': ob.get('chapters', []),
+                     'hadiths': [{'id': 0, 'idInBook': ns2[i], 'chapterId': cs2[i], 'arabic': ts2[i],
+                                  'grades': gs2[i]} for i in range(len(ns2))]}
+                reused = True
+                print('reusing built chunks for', slug, len(ns2), flush=True)
+        if not reused:
+            d = json.load(open(f'{SRC}/ab_{slug}.json', encoding='utf-8'))
         if not d.get('hadiths'):
             print('empty book, skipping', slug, flush=True)
             continue
