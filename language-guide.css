@@ -1,0 +1,12 @@
+.language-guide-trigger{font:inherit;font-size:.85rem;color:var(--pearl,#f3ede2);background:#39232c;border:1px solid #77505c;border-radius:999px;padding:.5rem .8rem;cursor:pointer}
+.language-guide{box-sizing:border-box;width:min(92vw,520px);max-height:85vh;overflow:auto;background:#19151a;color:#f3ede2;border:1px solid #77505c;border-radius:20px;padding:1.5rem;box-shadow:0 20px 70px #0008;font:inherit}
+.language-guide::backdrop{background:#000a}
+.language-guide select,.language-guide button{font:inherit;color:inherit;background:#35242b;border:1px solid #77505c;border-radius:10px;padding:.5rem .8rem}
+.language-guide button{cursor:pointer}
+.language-guide h2{margin:1rem 0 .5rem}
+.language-guide p{line-height:1.65}
+.guide-links{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:.6rem;margin:1rem 0}
+.guide-links a{color:#f3ede2;text-decoration:none;border:1px solid #77505c;border-radius:10px;padding:.7rem;background:#30212a}
+.guide-note{font-size:.9rem;color:#d8c6b5}
+.language-guide :focus-visible,.language-guide-trigger:focus-visible{outline:2px solid #e7b96d;outline-offset:3px}
+@media(max-width:760px){.language-guide-trigger{font-size:.75rem;white-space:nowrap}}
