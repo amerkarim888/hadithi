@@ -375,6 +375,7 @@
       '<p class="muted" style="font-size:13px;line-height:1.9;margin:10px 0 0">الحكم مأخوذ كما ورد مع هذا الحديث في مصدره، بأسماء أصحابه. لا نستنتج حكمًا ولا ننقله من ترقيم آخر.</p></section>';
   }
   async function hadith(id) {
+    var routeHash = location.hash;
     loading();
     var slug = slugFromId(id), n = parseInt(id.slice(2), 10);
     var m;
@@ -388,6 +389,7 @@
     var c = b.chapters.filter(function (x) { return x.id === h.c; })[0];
     var prev = i > 0 ? await hadithAt(slug, i - 1) : null;
     var next = i < b.total - 1 ? await hadithAt(slug, i + 1) : null;
+    if (location.hash !== routeHash) return;
     var saved = BM.has(id);
 
     mount('<div class="hd-head">' +
@@ -801,7 +803,8 @@
     var name = parts[0] || 'home';
     var fn = ROUTES[name] || home;
     setNav(name === 'book' || name === 'hadith' ? 'books' : (name === 'narrator' ? 'narrators' : (name === 'wird' || name === 'quiz' ? 'learn' : name)));
-    try { fn(parts[1], parts[2]); } catch (e) { fail(e.message); }
+    var routeHash = location.hash;
+    try { Promise.resolve(fn(parts[1], parts[2])).catch(function (e) { if (location.hash === routeHash) fail(e.message); }); } catch (e) { fail(e.message); }
     window.scrollTo(0, 0);
   }
   window.addEventListener('hashchange', route);
