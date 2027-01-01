@@ -450,7 +450,7 @@
           return { slug: b.slug, title: b.title, n: d.n, c: d.c, s: d.s };
         });
       })).then(function (res) { IX = res; return res; });
-    });
+    }).catch(function (e) { IXLOAD = null; throw e; });
     return IXLOAD;
   }
   async function doCheck(text) {
@@ -463,6 +463,7 @@
       books = await loadIx(function (d, t) { var el = document.getElementById('res'); if (el) el.innerHTML = '<div class="empty"><b>نبحث…</b><span class="muted">' + toAr(d) + ' من ' + toAr(t) + ' كتب</span></div>'; });
     } catch (e) { return res.innerHTML = '<div class="note">تعذّر تحميل الفهرس.</div>'; }
     var words = nq.split(' ').filter(function (w) { return w.length > 2; });
+    if (!words.length) { res.innerHTML = '<div class="note">اكتب كلمة واحدة من ثلاثة أحرف على الأقل.</div>'; return; }
     var hits = [];
     for (var bi = 0; bi < books.length; bi++) {
       var bk = books[bi], arr = bk.s;
@@ -752,7 +753,7 @@
         return '<div class="card"><h3 style="font-size:19px;margin-bottom:6px">' + esc(t[0]) + '</h3><p>' + esc(t[1]) + '</p></div>';
       }).join('') + '</div></section>' +
       (bm.length ? '<section class="sect"><div class="sect-head"><div><div class="eyebrow">محفوظاتي</div><h2 style="font-size:24px">' + toAr(bm.length) + ' حديثًا حفظتها</h2></div></div>' +
-        '<div class="grid g3">' + bm.slice(-12).reverse().map(function (id) {
+        '<div class="grid g3">' + bm.slice().reverse().map(function (id) {
           return '<a class="card ncard" href="#hadith/' + id + '"><div class="nm">' + esc(id.toUpperCase()) + '</div><div class="ct">افتح الحديث</div></a>';
         }).join('') + '</div></section>' : ''));
   }
