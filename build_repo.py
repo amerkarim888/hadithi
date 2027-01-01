@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-# grades sidecar v11 (per-book hdith gradings, merged by idInBook)
+# grades sidecar v12 (per-book hdith gradings, merged by idInBook)
 import json, re, os, sys, glob
 
 SRC = '/tmp'
@@ -51,10 +51,11 @@ BOOKS = [
     ('darqutni','سنن الدارقطني', 'الإمام علي بن عمر الدارقطني'),
     ('tabarani_kabir','المعجم الكبير للطبراني', 'الإمام سليمان بن أحمد الطبراني'),
     ('tabarani_awsat','المعجم الأوسط للطبراني', 'الإمام سليمان بن أحمد الطبراني'),
+    ('ibnabishayba','مصنف ابن أبي شيبة', 'الإمام أبو بكر بن أبي شيبة'),
 ]
 HDITH_GRADES = {'sahihjami', 'daifjami', 'hibban', 'sahihahadith'}
 HDITH = {'ahmad': 8, 'hibban': 10, 'mustadrak': 24, 'sahihjami': 2449, 'daifjami': 2109,
-         'sahihnasai': 2064, 'sahihbukhari': 3257, 'sahihahadith': 2016, 'daifahadith': 2017, 'sahihmawd': 2689, 'daiftirmidhi': 2070, 'daifabudawud': 2184, 'daifnasai': 2065, 'daifmawd': 2697, 'sahihab': 2079, 'daifadab': 2081, 'hibban_ta': 2042, 'ibnkhuzayma': 11, 'darqutni': 18, 'tabarani_kabir': 12, 'tabarani_awsat': 13}
+         'sahihnasai': 2064, 'sahihbukhari': 3257, 'sahihahadith': 2016, 'daifahadith': 2017, 'sahihmawd': 2689, 'daiftirmidhi': 2070, 'daifabudawud': 2184, 'daifnasai': 2065, 'daifmawd': 2697, 'sahihab': 2079, 'daifadab': 2081, 'hibban_ta': 2042, 'ibnkhuzayma': 11, 'darqutni': 18, 'tabarani_kabir': 12, 'tabarani_awsat': 13, 'ibnabishayba': 15}
 
 # --- كتب مضافة من موقع مدارات الحديث (app.abuabdullah.online) — بياناتها في extra-books.json ---
 EXTRA_BOOKS = [

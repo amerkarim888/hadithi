@@ -23,7 +23,7 @@
       .catch(function (e) { delete cache[u]; throw e; });
     return cache[u];
   }
-  var DV = '15';
+  var DV = '16';
   var META = null, METAP = null;
   function meta() {
     if (META) return Promise.resolve(META);
@@ -55,7 +55,7 @@
       .replace(/[\u061F\u060C\u061B:؛.,،\-–—()\[\]{}"«»\u201c\u201d]/g, ' ')
       .replace(/\s+/g, ' ').trim();
   }
-  var PRE = { bukhari: 'bu', muslim: 'mu', abudawud: 'ab', tirmidhi: 'ti', nasai: 'na', ibnmajah: 'ib', malik: 'ma', darimi: 'da', nawawi: 'nw', riyad: 'ri', bulugh: 'bl', adab: 'ad', shamail: 'sh', mishkat: 'mk', qudsi: 'qd', ahmad: 'hm', hibban: 'hb', mustadrak: 'md', sahihjami: 'sj', daifjami: 'dj', sahihnasai: 'pn', sahihbukhari: 'mb', sahihab: 'sa', sahihahadith: 'st', daifahadith: 'dh', sahihmawd: 'sm', daiftirmidhi: 'tm', daifabudawud: 'dw', daifnasai: 'dn', daifmawd: 'dm', sahihab: 'sa', daifadab: 'dp', fawaid: 'fw', mawduat_ibnjawzi: 'mj', mawduat_saghani: 'mg', ilal_mutanahiya: 'il', maqasid_hasana: 'mh', durrar_muntathira: 'dr', kashf_khafa: 'kk', asna_matalib: 'as', hibban_ta: 'ht', ibnkhuzayma: 'kz', darqutni: 'dq', tabarani_kabir: 'tk', tabarani_awsat: 'tw'};
+  var PRE = { bukhari: 'bu', muslim: 'mu', abudawud: 'ab', tirmidhi: 'ti', nasai: 'na', ibnmajah: 'ib', malik: 'ma', darimi: 'da', nawawi: 'nw', riyad: 'ri', bulugh: 'bl', adab: 'ad', shamail: 'sh', mishkat: 'mk', qudsi: 'qd', ahmad: 'hm', hibban: 'hb', mustadrak: 'md', sahihjami: 'sj', daifjami: 'dj', sahihnasai: 'pn', sahihbukhari: 'mb', sahihab: 'sa', sahihahadith: 'st', daifahadith: 'dh', sahihmawd: 'sm', daiftirmidhi: 'tm', daifabudawud: 'dw', daifnasai: 'dn', daifmawd: 'dm', sahihab: 'sa', daifadab: 'dp', fawaid: 'fw', mawduat_ibnjawzi: 'mj', mawduat_saghani: 'mg', ilal_mutanahiya: 'il', maqasid_hasana: 'mh', durrar_muntathira: 'dr', kashf_khafa: 'kk', asna_matalib: 'as', hibban_ta: 'ht', ibnkhuzayma: 'kz', darqutni: 'dq', tabarani_kabir: 'tk', tabarani_awsat: 'tw', ibnabishayba: 'bn'};
   function prefixOf(slug) { return PRE[slug] || slug.slice(0, 2); }
   function slugFromId(id) { var p = id.slice(0, 2); for (var k in PRE) if (PRE[k] === p) return k; return ''; }
   function idOf(slug, n) { return prefixOf(slug) + n; }
