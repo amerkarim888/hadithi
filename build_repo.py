@@ -320,7 +320,8 @@ def main(outdir):
                     ns2 += cd['n']; cs2 += cd['c']; ts2 += cd['t']
                     gs2 += cd.get('g') or [None] * len(cd['n'])
                     k += 1
-                d = {'chapters': ob.get('chapters', []),
+                d = {'chapters': [{'id': c['id'], 'arabic': c.get('arabic') or c.get('name') or 'باب'}
+                                  for c in ob.get('chapters', [])],
                      'hadiths': [{'id': 0, 'idInBook': ns2[i], 'chapterId': cs2[i], 'arabic': ts2[i],
                                   'grades': gs2[i]} for i in range(len(ns2))]}
                 reused = True
