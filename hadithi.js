@@ -27,14 +27,14 @@
   var META = null, METAP = null;
   function meta() {
     if (META) return Promise.resolve(META);
-    if (!METAP) METAP = getJSON('catalog.json?v=' + DV).then(function (d) { META = d; return d; });
+    if (!METAP) METAP = getJSON('catalog.json?v=' + DV).then(function (d) { META = d; return d; }).catch(function (e) { METAP = null; throw e; });
     return METAP;
   }
   var CH = 1500, CHUNKS = {}, BOOKS = {};
   function bookMeta(slug) { return (META.books || []).filter(function (b) { return b.slug === slug; })[0]; }
   function chunk(slug, k) {
     var key = slug + ':' + k;
-    if (!CHUNKS[key]) CHUNKS[key] = getJSON(slug + '-' + (k + 1) + '.json?v=' + DV);
+    if (!CHUNKS[key]) CHUNKS[key] = getJSON(slug + '-' + (k + 1) + '.json?v=' + DV).catch(function (e) { delete CHUNKS[key]; throw e; });
     return CHUNKS[key];
   }
   function chunkOf(i) { return Math.floor(i / CH); }
