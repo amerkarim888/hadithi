@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-# grades sidecar v3 (per-book hdith gradings, merged by idInBook)
+# grades sidecar v4 (per-book hdith gradings, merged by idInBook)
 import json, re, os, sys, glob
 
 SRC = '/tmp'
@@ -191,6 +191,24 @@ def compiler_grade(txt):
     if has_s: return ['صحيح', 'sahih']
     return None
 
+PAREN_RE = re.compile(r'\(([^()]{1,24})\)')
+PAREN_MAP = [('موضوع', 'موضوع', 'mawdu'), ('ضعيف جدا', 'ضعيف جدًا', 'daif'),
+             ('ضعيف', 'ضعيف', 'daif'), ('حسن صحيح', 'حسن صحيح', 'hasan'),
+             ('صحيح لغيره', 'صحيح لغيره', 'sahih'), ('حسن لغيره', 'حسن لغيره', 'hasan'),
+             ('حسن', 'حسن', 'hasan'), ('صحيح', 'صحيح', 'sahih')]
+TEXT_GRADE_BOOKS = {'sahihjami', 'daifjami', 'sahihnasai', 'sahihbukhari', 'sahihahadith',
+                    'daifahadith', 'sahihmawd', 'daiftirmidhi', 'daifabudawud', 'daifnasai',
+                    'daifmawd', 'sahihab', 'daifadab'}
+def paren_grade(txt):
+    """The compiler's own ruling written inside the text, e.g. (صحيح) / (ضعيف)."""
+    t = re.sub(r'[\u0610-\u061a\u064b-\u065f\u0670\u06d6-\u06ed\u0640]', '', txt)
+    t = re.sub(r'\u0640', '', t).replace('جدا', 'جدا')
+    for m in PAREN_RE.finditer(t):
+        s = re.sub(r'\s+', ' ', m.group(1)).strip()
+        for k, ar, cls in PAREN_MAP:
+            if s == k: return [ar, cls]
+    return None
+
 def fuzzy_grade(key, pre):
     if not key: return None
     cands = pre.get(key[:80]) or []
@@ -373,6 +391,9 @@ def main(outdir):
             rows = list(rows) if rows else []
             cg = compiler_grade(txt)
             if cg: rows.append(['المصنف في نصه', cg[0], cg[1], 'c'])
+            elif slug in TEXT_GRADE_BOOKS:
+                pg = paren_grade(txt)
+                if pg: rows.append(['المصنف في نصه', pg[0], pg[1], 'c'])
             if rows: graded += 1
             gs.append(rows or None)
             ix.append(key_of(matn)[:200])
