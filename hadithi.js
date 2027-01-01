@@ -23,7 +23,7 @@
       .catch(function (e) { delete cache[u]; throw e; });
     return cache[u];
   }
-  var DV = '18';
+  var DV = '17';
   var META = null, METAP = null;
   function meta() {
     if (META) return Promise.resolve(META);
@@ -777,13 +777,6 @@
         'ولا تعتمد على الموقع في تصحيح حديث أو تضعيفه؛ فمرجع ذلك كلام أهل العلم وكتبهم. ' +
         'والأسماء في صفحة الرواة مأخوذة من مواضعها في الأسانيد، وقد يشتبه اسم بغيره، فارجع إلى كتب الرجال.' +
       '</div></section>' +
-      '<section class="sect"><div class="sect-head"><div><div class="eyebrow">مصدر البيانات</div><h2 style="font-size:26px">من أين جاءت النصوص والأحكام</h2></div></div>' +
-      '<div class="card"><p>نصوص الأحاديث وأرقامها وأبوابها وأحكام العلماء في هذا الموقع منقولة عن تجميع موقع ' +
-      '<a href="https://hdith.com" target="_blank" rel="noopener">hdith.com — الموسوعة الحديثية</a>' +
-      '، وعن مجموعة <a href="https://github.com/AhmedBaset/hadith-json" target="_blank" rel="noopener">hadith-json</a> على GitHub (المنقولة بدورها عن Sunnah.com). ' +
-      'التجميع والترقيم واختيار الأحكام مِلك لأصحاب هذه المصادر ومنسوب إليهم هنا، والموقع لا يدّعي شيئًا منها.</p>' +
-      '<p>أما متون الأحاديث نفسها فهي نصوص تراثية قديمة، ألّفها أصحابها قبل قرون، ولا حقوق نشر على متونها.</p>' +
-      '<p>وإن كنت من القائمين على أحد المصدرين وتريد تعديل الإسناد أو رفع المحتوى، راسلني وسأنفّذ فورًا.</p></div></section>' +
       '<section class="sect"><div class="sect-head"><div><div class="eyebrow">كيف بُني</div><h2 style="font-size:26px">عمل يدوي وبيانات مفتوحة</h2></div></div>' +
       '<div class="grid g2">' +
         '<div class="card"><h3 style="font-size:18px">البيانات</h3><p>نصوص الكتب وأبوابها من نسخ مرقمنة متاحة للعامة، ثم اخترنا ' + toAr(m.totalHadith) + ' حديثًا موزّعة على الأبواب، واستخرجنا السند من نص كل حديث آليًا.</p></div>' +
