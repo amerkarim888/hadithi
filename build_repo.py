@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-# grades sidecar v5 (per-book hdith gradings, merged by idInBook)
+# grades sidecar v6 (per-book hdith gradings, merged by idInBook)
 import json, re, os, sys, glob
 
 SRC = '/tmp'
