@@ -475,7 +475,7 @@ def main(outdir):
                 xs.append(DD_CANON[_k])
             else:
                 xs.append(None)
-        _hid = sum(1 for _x in xs if _x == 1)
+        _hid = sum(1 for _x in xs if isinstance(_x, str))
         json.dump({'slug': slug, 'n': ns, 'c': cs, 't': ts, 'g': gs, 'x': xs},
                   open(f'{outdir}/{slug}.json', 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
         json.dump({'slug': slug, 'n': ns, 'c': cs, 's': ix, 'h': [1 if _x and isinstance(_x, str) else 0 for _x in xs]},
