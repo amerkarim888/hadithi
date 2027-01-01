@@ -37,10 +37,13 @@ BOOKS = [
     ('sahihnasai','صحيح سنن النسائي', 'الإمام محمد ناصر الدين الألباني'),
     ('sahihbukhari','مختصر صحيح البخاري', 'الإمام محمد ناصر الدين الألباني'),
     ('sahihahadith','صحيح الترغيب والترهيب', 'الإمام محمد ناصر الدين الألباني'),
+    ('daifahadith','ضعيف الترغيب والترهيب', 'الإمام محمد ناصر الدين الألباني'),
+    ('sahihmawd','صحيح موارد الظمآن', 'الإمام محمد ناصر الدين الألباني'),
+    ('daiftirmidhi','ضعيف سنن الترمذي', 'الإمام محمد ناصر الدين الألباني'),
 ]
 HDITH_GRADES = {'sahihjami', 'daifjami', 'hibban', 'sahihahadith'}
 HDITH = {'ahmad': 8, 'hibban': 10, 'mustadrak': 24, 'sahihjami': 2449, 'daifjami': 2109,
-         'sahihnasai': 2064, 'sahihbukhari': 3257, 'sahihahadith': 2016}
+         'sahihnasai': 2064, 'sahihbukhari': 3257, 'sahihahadith': 2016, 'daifahadith': 2017, 'sahihmawd': 2689, 'daiftirmidhi': 2070}
 DIAC = set(range(0x064B, 0x0660)) | {0x0670, 0x0653, 0x0654, 0x0655, 0x0640}
 for r in [(0x06D6, 0x06ED), (0x08D3, 0x08FF)]:
     DIAC |= set(range(r[0], r[1] + 1))
