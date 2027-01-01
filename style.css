@@ -394,3 +394,8 @@ h3{font-size:20px}
   .tabbar a.on{color:var(--pearl)}
   .foot{padding-bottom:64px}
 }
+
+/* هوية عامر كريم — البطاقة تفتح الموقع الرئيسي */
+a.foot-brand{text-decoration:none;color:inherit}
+a.foot-brand:hover .foot-name{color:#E5677E}
+a.foot-brand:focus-visible{outline:2px solid #FF5C6E;outline-offset:4px;border-radius:12px}
